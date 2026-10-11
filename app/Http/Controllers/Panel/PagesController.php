@@ -35,7 +35,11 @@ class PagesController extends Controller
                 'changelog' => ChangelogController::canUseChangelog($user),
                 'usernames' => UsernamesController::canUseUsernames($user), // TomYum: blacklisted usernames
                 'tickets' => TicketsController::canUseTickets($user),
+                'medals' => CustomMedalsController::canUseMedals($user), // TomYum: custom medals
             ],
+            'pendingMedals' => CustomMedalsController::canUseMedals($user)
+                ? \App\Libraries\TomYumCustomMedals::table()->where('status', 'pending')->count()
+                : 0,
         ]);
     }
 

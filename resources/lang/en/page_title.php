@@ -103,6 +103,10 @@ return [
         'loved_controller' => [
             '_' => 'project loved',
         ],
+        // TomYum: custom medals.
+        'custom_medals_controller' => [
+            '_' => 'medals',
+        ],
         'news_controller' => [
             '_' => 'news',
         ],
