@@ -415,6 +415,25 @@ class Score extends Model implements Traits\ReportableInterface
             }
         }
 
+        // TomYum: the column is unsigned (a negative combo was a 500).
+        if ($this->max_combo < 0 || $this->max_combo > 2147483647) {
+            throw new InvariantException('Invalid max_combo.');
+        }
+
+        // TomYum: rate mods' own speed must be one the game offers (it's stored and shown as sent).
+        foreach ($this->data->mods as $mod) {
+            $mod = (array) $mod;
+            $speed = ((array) ($mod['settings'] ?? []))['speed_change'] ?? null;
+            [$min, $max] = match ($mod['acronym'] ?? null) {
+                'DT', 'NC' => [1.01, 2.0],
+                'HT', 'DC' => [0.5, 0.99],
+                default => [null, null],
+            };
+            if ($min !== null && $speed !== null && (!is_numeric($speed) || $speed < $min - 1e-6 || $speed > $max + 1e-6)) {
+                throw new InvariantException('Invalid speed_change.');
+            }
+        }
+
         if ($this->data->statistics->isEmpty()) {
             throw new InvariantException("field cannot be empty: 'statistics'");
         }
@@ -441,10 +460,17 @@ class Score extends Model implements Traits\ReportableInterface
     {
         foreach ([$this->data->statistics, $this->data->maximumStatistics] as $statistics) {
             foreach ($statistics->attributes as $value) {
-                if ($value < 0) {
+                // TomYum: and bounded: a count near int max overflowed the score processor's sums.
+                if ($value < 0 || $value > static::MAX_STATISTIC) {
                     throw new InvariantException('Invalid statistics.');
                 }
             }
+        }
+
+        // TomYum: osu!'s own rulesets: no result more often than the play could give it, a score within what the play can
+        // give, and an accuracy and rank that match the judgements. (A custom ruleset's are its own.)
+        if (!\App\Libraries\TomYumCustomRulesets::isCustomId($this->ruleset_id)) {
+            $this->assertStatisticsConsistent();
         }
 
         $beatmap = $this->beatmap;
@@ -485,6 +511,69 @@ class Score extends Model implements Traits\ReportableInterface
         }
 
         $this->assertPlayLength($beatmap);
+    }
+
+    /** TomYum: the most any one judgement count may be (a long map has a few thousand). */
+    private const MAX_STATISTIC = 10_000_000;
+
+    /** TomYum: lazer's base value of each judgement that counts for accuracy (its ScoreProcessor). */
+    private const ACCURACY_VALUES = [
+        'perfect' => 315, 'great' => 300, 'good' => 200, 'ok' => 100, 'meh' => 50,
+        'small_tick_hit' => 10, 'large_tick_hit' => 30, 'slider_tail_hit' => 150,
+    ];
+
+    /**
+     * TomYum: the client's numbers must agree with each other. Without this a scripted PUT could claim 100% SS over 200
+     * misses, or a 2-billion score with ordinary judgements (ranked #1 and +2 B ranked score).
+     */
+    private function assertStatisticsConsistent(): void
+    {
+        $statistics = $this->data->statistics->attributes;
+        $maximum = $this->data->maximumStatistics->attributes;
+
+        if ($maximum !== []) {
+            foreach ($statistics as $key => $value) {
+                if (isset($maximum[$key]) && $value > $maximum[$key]) {
+                    throw new InvariantException("More {$key} than the play has.");
+                }
+            }
+        }
+
+        // Standardised score is at most 1,000,000 plus bonus (spinner spins, bananas, drum rolls); mods' multipliers stay
+        // well under 2x. Bonus comes at a handful per second of play at most.
+        $bonusCount = ($statistics['small_bonus'] ?? 0) + ($statistics['large_bonus'] ?? 0);
+        $drain = $this->beatmap?->hit_length ?? 0;
+        if ($drain > 0 && $bonusCount > 50 * ($drain + 10)) {
+            throw new InvariantException('Invalid bonus statistics.');
+        }
+        $most = 1_000_000 + 10 * ($statistics['small_bonus'] ?? 0) + 50 * ($statistics['large_bonus'] ?? 0);
+        if (($this->data->totalScoreWithoutMods ?? 0) > $most || $this->total_score > 2 * $most) {
+            throw new InvariantException('Invalid total_score.');
+        }
+
+        // Accuracy as lazer works it out from the judgements (osu!: checked against every pass on the server). The other
+        // rulesets weigh some judgements their own way, so for them only an impossible perfect is refused.
+        $perfectClaim = $this->accuracy >= 1 || in_array($this->rank, ['X', 'XH'], true);
+        if ($this->passed && $maximum !== [] && $this->ruleset_id === Beatmap::MODES['osu']) {
+            $hit = 0;
+            $max = 0;
+            foreach (static::ACCURACY_VALUES as $key => $value) {
+                $hit += $value * ($statistics[$key] ?? 0);
+                $max += $value * ($maximum[$key] ?? 0);
+            }
+            if ($max > 0) {
+                $accuracy = $hit / $max;
+                if (abs($accuracy - $this->accuracy) > 0.001 || ($perfectClaim && $accuracy < 1 - 1e-9)) {
+                    throw new InvariantException('Accuracy does not match the judgements.');
+                }
+            }
+        } elseif ($perfectClaim) {
+            foreach (['miss', 'meh', 'ok', 'good', 'large_tick_miss', 'small_tick_miss'] as $key) {
+                if (($statistics[$key] ?? 0) > 0) {
+                    throw new InvariantException('Accuracy does not match the judgements.');
+                }
+            }
+        }
     }
 
     /**
