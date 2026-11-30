@@ -62,10 +62,12 @@ class TomYumCheckoutController extends Controller
         $order = Auth::user()->orders()->findOrFail($id);
 
         if (Request::input('result') === 'success') {
-            // Complete it now if Stripe has the payment, rather than waiting for its webhook.
-            $this->payments('/store/stripe/sync', $order, []);
+            // Complete it now if Stripe has the payment, rather than waiting for its webhook. Only when it does:
+            // "result=success" is just the return URL, and an order approved without a payment would sit in
+            // "processing" for good. Unpaid, it stays awaiting payment (the webhook or the service's sync completes it).
+            $paid = $this->payments('/store/stripe/sync', $order, [])?->json('status') === 'paid';
             $order = $order->fresh();
-            if ($order->isPaymentRequested()) {
+            if ($paid && $order->isPaymentRequested()) {
                 (new OrderCheckout($order, Order::PROVIDER_STRIPE))->completeCheckout();
             }
 
