@@ -6,6 +6,9 @@
 // around them: cards, rows, tables, pills and tiles.
 .tomyum-panel {
   display: grid;
+  // One column that may shrink to the screen: a plain 1fr track grows to its widest item's min-content (a card head
+  // of buttons, a long value), which pushed every card past a phone's edge, where the page clipped it.
+  grid-template-columns: minmax(0, 1fr);
   gap: 15px;
   padding-top: 20px;
   padding-bottom: 40px;
@@ -162,10 +165,10 @@
     align-items: stretch;
     display: grid;
     gap: 15px;
-    grid-template-columns: minmax(280px, 380px) 1fr;
+    grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
 
     @media @mobile {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     // the player's card at its own height, not stretched to the facts beside it (its React
@@ -1077,9 +1080,16 @@
   align-items: center;
   display: grid;
   gap: 8px 16px;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   justify-content: stretch;
   padding: 10px 20px 0;
+
+  // A phone: the player, then the actions (wrapping), then the tabs, each on its own line and never wider than the
+  // screen (the actions' column used to push the toolbar past the edge, where the page cut off the last tabs).
+  @media @mobile {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px 12px 0;
+  }
 }
 
 .tomyum-panel__sections-who {
@@ -1092,8 +1102,13 @@
 
 .tomyum-panel__sections-quick {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
   justify-self: end;
+
+  @media @mobile {
+    justify-self: start;
+  }
 }
 
 .tomyum-panel__sections-tabs {
