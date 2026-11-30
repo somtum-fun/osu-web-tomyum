@@ -12,6 +12,14 @@ $s3Default = [
     'use_path_style_endpoint' => get_bool(env('S3_USE_PATH_STYLE_ENDPOINT')) ?? false,
 ];
 
+// TomYum: every upload in ONE bucket (e.g. an R2 bucket shared by several osu-web copies), each kind under
+// "<S3_ROOT>/<folder>" with the same folder names as public/uploads/ (so moving the local files there is one copy).
+// Unset: ppy's layout (a bucket per kind, own keys for avatars).
+$s3Root = presence(env('S3_ROOT'));
+$s3In = fn (string $folder, array $disk): array => $s3Root === null
+    ? $disk
+    : [...$disk, ...$s3Default, 'root' => "{$s3Root}/{$folder}"];
+
 $replays = [];
 foreach (['osu', 'taiko', 'fruits', 'mania'] as $mode) {
     $replays["local-legacy-replay-{$mode}"] = [
@@ -20,10 +28,10 @@ foreach (['osu', 'taiko', 'fruits', 'mania'] as $mode) {
         'visibility' => 'public',
     ];
 
-    $replays["s3-legacy-replay-{$mode}"] = [
+    $replays["s3-legacy-replay-{$mode}"] = $s3In("legacy-replay/{$mode}", [
         ...$s3Default,
         'bucket' => "replay-{$mode}",
-    ];
+    ]);
 }
 
 return [
@@ -96,12 +104,15 @@ return [
             'visibility' => 'private',
         ],
 
-        // TomYum: support tickets' attachments; private, only the staff panel serves them.
-        'tomyum-tickets' => [
-            'driver' => 'local',
-            'root' => storage_path('app/tickets'),
-            'visibility' => 'private',
-        ],
+        // TomYum: support tickets' attachments; private, only the staff panel serves them. In the shared bucket when
+        // uploads are (several osu-web copies must all see them).
+        'tomyum-tickets' => $s3Root !== null && env('FILESYSTEM_DISK') === 's3'
+            ? $s3In('tickets', ['visibility' => 'private'])
+            : [
+                'driver' => 'local',
+                'root' => storage_path('app/tickets'),
+                'visibility' => 'private',
+            ],
 
         'local-replay' => [
             'driver' => 'local',
@@ -116,43 +127,43 @@ return [
             'visibility' => 'private',
         ],
 
-        's3' => [
+        's3' => $s3In('default', [
             ...$s3Default,
             'base_url' => env('S3_BASE_URL'),
             'mini_url' => env('S3_MINI_URL') ?? env('S3_BASE_URL'),
-        ],
+        ]),
 
-        's3-avatar' => [
+        's3-avatar' => $s3In('avatar', [
             ...$s3Default,
             'base_url' => env('S3_AVATAR_BASE_URL'),
             'bucket' => env('S3_AVATAR_BUCKET'),
             'key' => env('S3_AVATAR_KEY'),
             'region' => env('S3_AVATAR_REGION'),
             'secret' => env('S3_AVATAR_SECRET'),
-        ],
+        ]),
 
-        's3-central' => [
+        's3-central' => $s3In('central', [
             ...$s3Default,
             'bucket' => env('S3_CENTRAL_BUCKET_NAME'),
             'region' => env('S3_CENTRAL_BUCKET_REGION'),
-        ],
+        ]),
 
-        's3-preview' => [
+        's3-preview' => $s3In('preview', [
             ...$s3Default,
             'bucket' => presence(env('S3_PREVIEW_BUCKET')) ?? 'previews',
             'visibility' => 'private',
-        ],
+        ]),
 
-        's3-replay' => [
+        's3-replay' => $s3In('replay', [
             ...$s3Default,
             'bucket' => presence(env('S3_REPLAY_BUCKET')) ?? 'replays',
-        ],
+        ]),
 
-        's3-screenshot' => [
+        's3-screenshot' => $s3In('screenshot', [
             ...$s3Default,
             'bucket' => presence(env('S3_SCREENSHOT_BUCKET')) ?? 'screenshots',
             'visibility' => 'private',
-        ],
+        ]),
     ],
 
 ];
