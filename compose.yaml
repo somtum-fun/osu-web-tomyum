@@ -72,6 +72,8 @@ services:
       - "${BEATMAPS_DIFFICULTY_CACHE_EXTERNAL_PORT:-127.0.0.1:5001}:8080"
 
   notification-server:
+    # TomYum: run a build of your own (ppy's :master breaks OAuth sockets, :latest is Node 18):
+    # docker/notification-server/build.sh, then point this (or compose.override.yaml) at the tag it prints.
     image: pppy/osu-notification-server
     depends_on:
       redis:
