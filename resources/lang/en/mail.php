@@ -97,14 +97,14 @@ return [
     ],
 
     'user_verification' => [
-        'code' => 'Your verification code is:',
+        'code' => 'Your code is:',
         'code_hint' => 'You can enter the code with or without spaces.',
-        'link' => 'Alternatively, you can also visit this link below to finish verification:',
+        'link' => 'Or open this link to confirm this device for your account:',
         'report' => 'If you did not request this, please REPLY IMMEDIATELY as your account may be in danger.',
-        'subject' => ':brand account verification',
+        'subject' => ':brand: confirm this device for your account',
 
         'action_from' => [
-            '_' => 'An action performed on your account from :country requires verification.',
+            '_' => 'Someone is signing in to your account on a new device (from :country). If it\'s you, confirm this device for your account with the code below.',
             'unknown_country' => 'unknown country',
         ],
     ],

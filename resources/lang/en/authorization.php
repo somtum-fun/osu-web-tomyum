@@ -6,7 +6,7 @@
 return [
     'play_more' => 'How about playing some osu! instead?',
     'require_login' => 'Please sign in to proceed.',
-    'require_verification' => 'Please verify to proceed.',
+    'require_verification' => 'Please confirm this device for your account to continue.',
     'restricted' => "Can't do that while restricted.",
     'silenced' => "Can't do that while silenced.",
     'unauthorized' => 'Access denied.',

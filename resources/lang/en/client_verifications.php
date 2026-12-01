@@ -7,12 +7,14 @@ return [
     'completed' => [
         'home' => 'Go to dashboard',
         'logout' => 'Logout',
-        'text' => 'You can close this tab/window now',
-        'title' => 'osu! client verification has been completed',
+        'text' => 'Log in to the game again. You can close this tab now.',
+        'title' => 'This device is confirmed for your account',
     ],
 
     'create' => [
-        'confirm' => 'Click on authorise button below to finish client verification.',
-        'title' => 'osu! client verification',
+        'button' => 'Confirm this device',
+        'button_busy' => 'Confirming...',
+        'confirm' => 'Press the button below to confirm this device for your account.',
+        'title' => 'Confirm this device for your account',
     ],
 ];

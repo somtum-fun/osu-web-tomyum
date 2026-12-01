@@ -5,9 +5,9 @@
 
 return [
     'box' => [
-        'sent' => 'An email has been sent to :mail with a verification code. Enter the code.',
-        'title' => 'Account Verification',
-        'verifying' => 'Verifying...',
+        'sent' => 'We sent a code to :mail. Enter it to confirm this device for your account.',
+        'title' => 'Confirm this device for your account',
+        'verifying' => 'Checking...',
         'issuing' => 'Issuing new code...',
 
         'info' => [
@@ -30,18 +30,18 @@ return [
             ],
             'mail_fallback' => [
                 '_' => 'If you can\'t access your app, :link.',
-                'link' => 'you can verify using email instead',
+                'link' => 'you can confirm it by email instead',
             ],
         ],
     ],
 
     'errors' => [
-        'expired' => 'Verification code expired, new verification email sent.',
-        'incorrect_key' => 'Incorrect verification code.',
-        'retries_exceeded' => 'Incorrect verification code. Retry limit exceeded, new verification email sent.',
-        'reissued' => 'Verification code reissued, new verification email sent.',
-        'totp_used_key' => 'Verification code has already been used. Please wait and use a new one.',
-        'totp_gone' => 'Authentication token has been removed, switching to email verification. Verification email has been sent.',
-        'unknown' => 'Unknown problem occurred, new verification email sent.',
+        'expired' => 'That code expired. We sent you a new one.',
+        'incorrect_key' => 'That code isn\'t right.',
+        'retries_exceeded' => 'That code isn\'t right, and that was the last try. We sent you a new one.',
+        'reissued' => 'We sent you a new code.',
+        'totp_used_key' => 'That code was already used. Wait for the next one.',
+        'totp_gone' => 'Your authenticator app was removed, so we sent the code by email instead.',
+        'unknown' => 'Something went wrong. We sent you a new code.',
     ],
 ];

@@ -184,10 +184,10 @@ return [
 
     'verification_completed' => [
         'text' => 'You can close this tab/window now',
-        'title' => 'Verification has been completed',
+        'title' => 'This device is confirmed for your account',
     ],
 
     'verification_invalid' => [
-        'title' => 'Invalid or expired verification link',
+        'title' => 'That confirmation link is invalid or has expired',
     ],
 ];

@@ -50,7 +50,7 @@
                 @elseif ($wrongAccount !== null)
                     {{-- TomYum: the game is logging in another account than the one signed in here. --}}
                     <p class="dialog-form__client-request">
-                        osu! is waiting to verify this device for <strong>{{ $wrongAccount }}</strong>, but you're
+                        osu! is waiting to confirm this device for <strong>{{ $wrongAccount }}</strong>'s account, but you're
                         signed in here as <strong>{{ $user->username }}</strong>. Sign out, then sign in as
                         <strong>{{ $wrongAccount }}</strong> to confirm it.
                     </p>
@@ -89,8 +89,9 @@
                         <input type="hidden" name="ch" value="{{ $hash }}" />
                         <input type="hidden" name="u" value="{{ $expected }}" />
 
-                        <button class="dialog-form__button" data-disable-with="{{ osu_trans('common.buttons.authorising') }}">
-                            {{ osu_trans('common.buttons.authorise') }}
+                        {{-- TomYum: worded as on the game server ("confirm this device for your account"), not "verify". --}}
+                        <button class="dialog-form__button" data-disable-with="{{ osu_trans('client_verifications.create.button_busy') }}">
+                            {{ osu_trans('client_verifications.create.button') }}
                         </button>
                     </form>
                 @endif
