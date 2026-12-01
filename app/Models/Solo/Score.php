@@ -121,8 +121,10 @@ class Score extends Model implements Traits\ReportableInterface
     /**
      * TomYum: whether every mod of a play is ranked here: by osu!, or by staff (Admin panel > Ranked
      * mods), as tomyum_ranked_mods has them (the score processor's list, which gives pp by it too).
+     * A mod osu! ranks only with its default settings (DT at 1.2x, HD with a setting) isn't, as in osu!
+     * and the processor (TomYumRankedModSettings); one staff made ranked is, whatever its settings.
      * Relax and Autopilot never are (they have TomYum's relax leaderboards). Without the list (the
-     * processor hasn't made it yet), only those two are left out.
+     * processor hasn't made it yet), only those two and changed settings are left out.
      */
     public static function allModsRanked(int $rulesetId, array $mods): bool
     {
@@ -135,19 +137,33 @@ class Score extends Model implements Traits\ReportableInterface
         }
 
         // Kept a minute (the site's workers live long; staff changes apply within it). false: no list.
-        $ranked = \Cache::remember("tomyum_ranked_mods:{$rulesetId}", 60, function () use ($rulesetId) {
+        $ranked = \Cache::remember("tomyum_ranked_mods:v2:{$rulesetId}", 60, function () use ($rulesetId) {
             try {
                 $rows = \DB::table('tomyum_ranked_mods')->where('ruleset_id', $rulesetId)->get(['acronym', 'osu_ranked', 'ranked']);
             } catch (\Throwable) {
                 return false;
             }
 
-            return $rows->isEmpty()
-                ? false
-                : $rows->filter(fn ($row) => $row->osu_ranked || $row->ranked)->pluck('acronym')->all();
+            return $rows->isEmpty() ? false : [
+                'osu' => $rows->filter(fn ($row) => $row->osu_ranked)->pluck('acronym')->all(),
+                'staff' => $rows->filter(fn ($row) => $row->ranked)->pluck('acronym')->all(),
+            ];
         });
 
-        return $ranked === false || count(array_diff(array_column($mods, 'acronym'), $ranked)) === 0;
+        foreach ($mods as $mod) {
+            $acronym = ((array) $mod)['acronym'] ?? null;
+            if ($ranked !== false && in_array($acronym, $ranked['staff'], true)) {
+                continue;
+            }
+            if ($ranked !== false && !in_array($acronym, $ranked['osu'], true)) {
+                return false;
+            }
+            if (!\App\Libraries\TomYumRankedModSettings::keepsRanked($rulesetId, $mod)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static function extractParams(array $rawParams, ScoreToken|MultiplayerScoreLink $scoreToken): array
