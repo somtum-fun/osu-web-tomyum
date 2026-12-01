@@ -76,6 +76,8 @@
     // A page below a tab (a player, a set, an import) says where it is.
     $deeper = array_slice($crumbs ?? [], 2);
     $status = session('panel_status');
+    // TomYum: a newer TomYum release is out (the game server's update check), for administrators.
+    $updateNotice = PanelController::canUseAdmin($user) ? App\Libraries\TomYumUpdateNotice::current() : null;
 @endphp
 @component('layout._page_header_v4', ['params' => [
     'links' => $links,
@@ -113,7 +115,7 @@
         @endisset
     @endslot
 @endcomponent
-@if (count($deeper) > 0 || $status !== null)
+@if (count($deeper) > 0 || $status !== null || $updateNotice !== null)
     <div class="osu-page osu-page--admin tomyum-panel tomyum-panel--top">
         @if (count($deeper) > 0)
             <nav class="tomyum-panel__crumbs">
@@ -127,6 +129,19 @@
                     @endif
                 @endforeach
             </nav>
+        @endif
+        @if ($updateNotice !== null)
+            <div class="tomyum-panel__status tomyum-panel__status--{{ $updateNotice['security'] ? 'error' : 'update' }}">
+                <span>
+                    @if ($updateNotice['security'])
+                        <strong>TomYum {{ $updateNotice['latest'] }} fixes a security problem.</strong>
+                        This server runs {{ $updateNotice['current'] }}: update soon.
+                    @else
+                        TomYum {{ $updateNotice['latest'] }} is out. This server runs {{ $updateNotice['current'] }}.
+                    @endif
+                    <a href="{{ $updateNotice['url'] }}" target="_blank" rel="noopener noreferrer">What's new</a>
+                </span>
+            </div>
         @endif
         @if ($status !== null)
             <div class="tomyum-panel__status tomyum-panel__status--{{ $status['type'] }}">

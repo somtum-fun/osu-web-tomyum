@@ -338,6 +338,16 @@
         content: @fa-var-exclamation-circle;
       }
     }
+
+    // A newer TomYum release is out (TomYumUpdateNotice).
+    &--update {
+      border-color: hsl(var(--hsl-orange-1));
+
+      &::before {
+        color: hsl(var(--hsl-orange-1));
+        content: @fa-var-download;
+      }
+    }
   }
 
   // Tables: the rankings' rows (a strip per row, lighter on hover).
