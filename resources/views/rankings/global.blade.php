@@ -117,25 +117,10 @@
                         #{{ i18n_number_format($firstItem + $index) }}
                     </td>
                     @if ($showRankChange)
-                        @php
-                            $rankChange = $score->rankHistory?->rankChangeSince30Days();
-                            $modifier = 'rank-change-'.match (true) {
-                                $rankChange === null => 'pending',
-                                $rankChange > 0 => 'down',
-                                $rankChange < 0 => 'up',
-                                default => 'none',
-                            };
-                        @endphp
-                        <td
-                            class="{{ class_with_modifiers('ranking-page-table__column', ['rank-change', $modifier]) }}"
-                            @if ($rankChange === null)
-                                title="{{ osu_trans('rankings.performance.insufficient_history') }}"
-                            @endif
-                        >
-                            @if ($rankChange !== null && $rankChange !== 0)
-                                {{ i18n_number_format(abs($rankChange)) }}
-                            @endif
-                        </td>
+                        {{-- TomYum: boards rank_history doesn't cover pass their own ($rankChanges: user id => change). --}}
+                        @include('rankings._rank_change', ['rankChange' => isset($rankChanges)
+                            ? ($rankChanges[$score->user_id] ?? null)
+                            : $score->rankHistory?->rankChangeSince30Days()])
                     @endif
                     <td class="ranking-page-table__column ranking-page-table__column--main">
                         @include('rankings._main_column', ['object' => $score->user])

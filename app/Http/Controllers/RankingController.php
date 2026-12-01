@@ -168,13 +168,19 @@ class RankingController extends Controller
 
         $scores = new LengthAwarePaginator($stats, $maxPages * static::PAGE_SIZE, static::PAGE_SIZE, $page, ['path' => route('rankings', $params)]);
         $countryStats = null;
-        $showRankChange = false;
+        // TomYum: the rank change column, from TomYum's own daily ranks (rows[].rankChange; a server without them
+        // leaves the column out). Not on the EZ/FL/TD boards, which keep no history.
+        $showRankChange = $modAcronym === null && $params['sort'] === 'performance' && $params['country'] === null
+            && $params['filter'] === 'all' && $data['rows'] !== [] && array_key_exists('rankChange', $data['rows'][0]);
+        $rankChanges = $showRankChange
+            ? array_column(array_map(fn ($row) => [$row['userId'], is_int($row['rankChange']) ? $row['rankChange'] : null], $data['rows']), 1, 0)
+            : null;
         // The country filter's choices: the countries in this ranking (whose players may have no
         // vanilla stats, which the vanilla list goes by), and the picked one's name.
         $countryOptions = \App\Models\Country::whereIn('acronym', $data['countries'] ?? [])->get();
         $selectedCountry = $params['country'] === null ? null : \App\Models\Country::find($params['country']);
 
-        return ext_view('rankings.global', compact('countryOptions', 'countryStats', 'params', 'scores', 'selectedCountry', 'showRankChange'));
+        return ext_view('rankings.global', compact('countryOptions', 'countryStats', 'params', 'scores', 'selectedCountry', 'showRankChange', 'rankChanges'));
     }
 
     private static function getVariant(?string $variant, $ruleset): ?string
@@ -371,10 +377,14 @@ class RankingController extends Controller
             $params['type'] === 'global' &&
             $params['sort'] === 'performance' &&
             $params['country'] === null &&
-            $params['filter'] === 'all' &&
-            $params['variant'] === null;
+            $params['filter'] === 'all';
+        // TomYum: the mania 4K/7K boards too, from their own daily ranks (rank_history keeps the whole ruleset's).
+        $rankChanges = null;
+        if ($showRankChange && $params['variant'] !== null) {
+            $rankChanges = \App\Libraries\TomYumRankChanges::forVariant($rulesetId, $params['variant'], $stats->pluck('user_id')->all());
+        }
 
-        if ($showRankChange) {
+        if ($showRankChange && $rankChanges === null) {
             $stats->loadMissing('rankHistory.currentStart');
 
             foreach ($stats as $stat) {
@@ -405,7 +415,7 @@ class RankingController extends Controller
                         }
                     }
 
-                    if ($showRankChange) {
+                    if ($showRankChange && $rankChanges === null) {
                         $includes[] = 'rank_change_since_30_days';
                     }
 
@@ -435,7 +445,7 @@ class RankingController extends Controller
 
         return ext_view(
             "rankings.{$params['type']}",
-            compact('countryStats', 'params', 'scores', 'showRankChange'),
+            compact('countryStats', 'params', 'scores', 'showRankChange', 'rankChanges'),
         );
     }
 

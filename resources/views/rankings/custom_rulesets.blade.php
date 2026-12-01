@@ -68,6 +68,9 @@
             <thead>
                 <tr>
                     <th></th>
+                    @if (($rankChanges ?? null) !== null)
+                        <th></th>
+                    @endif
                     <th class="ranking-page-table__heading ranking-page-table__heading--main"></th>
                     <th class="ranking-page-table__heading ranking-page-table__heading--focused">Ranked score</th>
                     <th class="ranking-page-table__heading">Maps</th>
@@ -85,6 +88,9 @@
                     @if ($user !== null)
                         <tr class="ranking-page-table__row">
                             <td class="ranking-page-table__column">#{{ i18n_number_format($firstItem + $index) }}</td>
+                            @if (($rankChanges ?? null) !== null)
+                                @include('rankings._rank_change', ['rankChange' => $rankChanges[$row['user_id']] ?? null])
+                            @endif
                             <td class="ranking-page-table__column ranking-page-table__column--main">
                                 @include('rankings._main_column', ['object' => $user])
                             </td>
