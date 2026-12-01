@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\RateLimiter;
  * osu_achievements row (numbered from ID_FLOOR, in the "Community" group) and the game server
  * awards it to new plays that meet its rule (stable at submission, lazer after processing).
  *
- * Rules are bancho.py's achievement conditions (somtum.fun's medals were made there): a small part
+ * Rules are bancho.py's achievement conditions: a small part
  * of Python over one play, like `score.perfect and mode_vn == 0 and not score.mods & 1`. The game
  * server reads them (TomYum's MedalRule), so it also checks them here (/medals/rule).
  */

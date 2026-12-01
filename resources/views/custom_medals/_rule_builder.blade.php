@@ -50,7 +50,7 @@
         <textarea class="input-text js-medal-rule" name="rule" rows="3" style="width: 100%; font-family: monospace" @if (!($manual ?? false)) readonly @endif>{{ $rule ?? '' }}</textarea>
     </label>
     <p class="tomyum-panel__hint" style="margin: 0">
-        The rule is somtum.fun's medal language (the same as before the move): <code>score.acc</code>, <code>score.sr</code>,
+        The rule is bancho.py's medal condition language: <code>score.acc</code>, <code>score.sr</code>,
         <code>score.mods</code>, <code>score.nmiss</code>, <code>score.max_combo</code>, <code>score.perfect</code>, <code>score.pp</code>,
         <code>score.grade</code> (D 2 … SS+HD 9), <code>score.bmap.id</code>, <code>score.bmap.set_id</code>, <code>score.bmap.creator</code>,
         <code>score.bmap.artist</code>, <code>score.bmap.title</code>, <code>score.bmap.bpm</code>, <code>score.bmap.ar</code> … and
