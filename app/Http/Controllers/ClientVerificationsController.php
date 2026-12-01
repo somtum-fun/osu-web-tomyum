@@ -21,7 +21,9 @@ class ClientVerificationsController extends Controller
     public function create()
     {
         if (!auth()->check()) {
-            return ext_view('sessions.create', null, null, 401);
+            return is_api_request()
+                ? response(['authentication' => 'basic'], 401)
+                : ext_view('sessions.create', null, null, 401);
         }
 
         $hash = static::hash();
@@ -34,16 +36,22 @@ class ClientVerificationsController extends Controller
         if ($hash === null) {
             $nothingPending = true;
 
-            return ext_view('client_verifications.create', compact('expected', 'hash', 'nothingPending', 'wrongAccount'));
+            return is_api_request()
+                ? static::apiState('nothing_pending', $expected, $wrongAccount)
+                : ext_view('client_verifications.create', compact('expected', 'hash', 'nothingPending', 'wrongAccount'));
         }
 
         $client = UserClient::lookupOrNew(auth()->user()->getKey(), $hash);
 
         if ($client->verified && $wrongAccount === null) {
-            return ext_view('client_verifications.completed');
+            return is_api_request()
+                ? static::apiState('verified', $expected, null)
+                : ext_view('client_verifications.completed');
         }
 
-        return ext_view('client_verifications.create', compact('expected', 'hash', 'wrongAccount'));
+        return is_api_request()
+            ? static::apiState($wrongAccount === null ? 'pending' : 'wrong_account', $expected, $wrongAccount)
+            : ext_view('client_verifications.create', compact('expected', 'hash', 'wrongAccount'));
     }
 
     public function store()
@@ -58,7 +66,25 @@ class ClientVerificationsController extends Controller
         }
         UserClient::markVerified(auth()->user()->getKey(), $hash);
 
+        if (is_api_request()) {
+            return static::apiState('verified', $expected, null);
+        }
+
         return ujs_redirect(route('client-verifications.create', ['ch' => $hash, 'u' => $expected]));
+    }
+
+    /**
+     * TomYum: the classic site (old-web) runs /p/verify through the API: the device's state for the
+     * signed-in account (nothing_pending, pending, wrong_account or verified).
+     */
+    private static function apiState(string $state, ?string $expected, ?string $wrongAccount)
+    {
+        return [
+            'state' => $state,
+            'expected' => $expected,
+            'wrong_account' => $wrongAccount,
+            'username' => auth()->user()->username,
+        ];
     }
 
     /**
