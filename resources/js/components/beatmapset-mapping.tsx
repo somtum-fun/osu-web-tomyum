@@ -33,22 +33,31 @@ export default class BeatmapsetMapping extends React.PureComponent<Props> {
       displayUser.avatar_url = user.avatar_url;
     }
 
-    // TomYum: sets imported from osu! have no local mapper account; link their osu! profile instead.
-    const fallbackHref = (displayUser.id ?? 0) > 0
+    // TomYum: sets imported from osu! have no local mapper account; link their osu! profile instead. A set uploaded here
+    // (our own id range) whose mapper has no account here isn't from osu!: the name without a link.
+    const hasAccount = (displayUser.id ?? 0) > 0;
+    const plainName = !hasAccount && this.props.beatmapset.id >= 10_000_000;
+    const fallbackHref = hasAccount
       ? undefined
       : `https://osu.ppy.sh/users/${encodeURIComponent(displayUser.username)}`;
 
     return (
       <div className={bn}>
-        <UserLink fallbackHref={fallbackHref} user={displayUser}>
-          <UserAvatar modifiers='beatmapset' user={displayUser} />
-        </UserLink>
+        {plainName
+          ? <UserAvatar modifiers='beatmapset' user={displayUser} />
+          : (
+            <UserLink fallbackHref={fallbackHref} user={displayUser}>
+              <UserAvatar modifiers='beatmapset' user={displayUser} />
+            </UserLink>
+          )}
 
         <div className={`${bn}__content`}>
           <div className={`${bn}__mapper`}>
             <StringWithComponent
               mappings={{
-                mapper: <UserLink className={`${bn}__user`} fallbackHref={fallbackHref} user={displayUser} />,
+                mapper: plainName
+                  ? <span className={`${bn}__user`}>{displayUser.username}</span>
+                  : <UserLink className={`${bn}__user`} fallbackHref={fallbackHref} user={displayUser} />,
               }}
               pattern={trans('beatmapsets.show.details.mapped_by')}
             />

@@ -28,6 +28,9 @@ import BeatmapPicker from './beatmap-picker';
 import Controller from './controller';
 import Stats from './stats';
 
+// TomYum's own beatmap sets start here (Beatmap.CustomIdFloor).
+const customSetIdFloor = 10_000_000;
+
 // TomYum: the beatmap page after osu!'s "Beatmap Info" design proposal (flyte): a cover that folds
 // away (remembered), the title and difficulty picker, the difficulty's line (ruleset, stars, name,
 // mapper, length and BPM), its points of failure, three columns (the set's details, the
@@ -319,12 +322,16 @@ export default class Header extends React.Component<Props> {
   private renderCreator() {
     const creator = this.creator;
 
-    return typeof creator === 'string'
-      ? (
-        <a className='beatmapset-header-v2__link' href={`https://osu.ppy.sh/users/${encodeURIComponent(creator)}`}>
-          {creator}
-        </a>
-      ) : this.renderPerson(creator);
+    if (typeof creator !== 'string') return this.renderPerson(creator);
+
+    // A set uploaded here (our own id range) whose mapper has no account here isn't from osu!: no link.
+    if (this.beatmapset.id >= customSetIdFloor) return creator;
+
+    return (
+      <a className='beatmapset-header-v2__link' href={`https://osu.ppy.sh/users/${encodeURIComponent(creator)}`}>
+        {creator}
+      </a>
+    );
   }
 
   // "mapped by" a difficulty's mappers (names only), for the difficulty list.
