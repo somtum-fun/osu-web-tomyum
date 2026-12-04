@@ -40,6 +40,17 @@ class TomYumEsEnsure extends Command
             $this->call('es:index-documents', ['--types' => implode(',', $missing), '--no-interaction' => true]);
         }
 
+        if (!in_array('beatmaps', $missing, true)) {
+            try {
+                Es::getClient()->indices()->putMapping([
+                    'index' => \App\Models\Beatmapset::esIndexName(),
+                    'body' => ['properties' => ['ai_generated' => ['type' => 'boolean']]],
+                ]);
+            } catch (\Throwable $e) {
+                log_error($e);
+            }
+        }
+
         // Wiki pages are indexed as they're first viewed; the index only has to exist.
         $wikiMissing = !static::exists(Page::esIndexName());
         if ($wikiMissing) {

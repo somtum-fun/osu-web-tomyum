@@ -431,6 +431,7 @@ export default class BeatmapsetPanel extends React.Component<Props> {
           </a>
           <div className="beatmapset-panel__badge-container">
             <BeatmapsetBadge beatmapset={this.props.beatmapset} type='nsfw' />
+            <BeatmapsetBadge beatmapset={this.props.beatmapset} type='ai' />
             <BeatmapsetBadge beatmapset={this.props.beatmapset} type='spotlight' />
           </div>
         </div>

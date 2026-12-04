@@ -4,6 +4,7 @@ Represents a beatmapset.
 
 Field           | Type                         | Description
 --------------- | ---------------------------- | -----------
+ai_generated    | boolean                      | |
 artist          | string                       | |
 artist_unicode  | string                       | |
 covers          | [Covers](#beatmapset-covers) | |

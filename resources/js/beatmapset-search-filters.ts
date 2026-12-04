@@ -9,6 +9,7 @@ import { updateQueryString } from 'utils/url';
 import BeatmapTag from './models/beatmap-tag';
 
 export const charToKey: Record<string, FilterKey> = {
+  ai: 'ai',
   c: 'general',
   e: 'extra',
   g: 'genre',
@@ -23,7 +24,7 @@ export const charToKey: Record<string, FilterKey> = {
 };
 
 export const keyToChar = invert(charToKey);
-export const keyNames = ['extra', 'general', 'genre', 'language', 'mode', 'nsfw', 'played', 'query', 'rank', 'sort', 'status'] as const;
+export const keyNames = ['ai', 'extra', 'general', 'genre', 'language', 'mode', 'nsfw', 'played', 'query', 'rank', 'sort', 'status'] as const;
 export type FilterKey = (typeof keyNames)[number];
 type FilterValueType = string | null;
 
@@ -47,6 +48,7 @@ export function filtersFromUrl(url: string) {
 }
 
 export class BeatmapsetSearchFilters {
+  @observable ai: FilterValueType = null;
   @observable extra: FilterValueType = null;
   @observable general: FilterValueType = null;
   @observable genre: FilterValueType = null;
@@ -103,6 +105,8 @@ export class BeatmapsetSearchFilters {
 
   getDefault(key: FilterKey) {
     switch (key) {
+      case 'ai':
+        return String(core.userPreferences.get('beatmapset_show_ai'));
       case 'nsfw':
         return String(core.userPreferences.get('beatmapset_show_nsfw'));
       case 'played':

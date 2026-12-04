@@ -39,11 +39,15 @@ export function makeSearchQueryOption(key: string, value: string) {
 }
 
 export function showAudio(beatmapset: BeatmapsetJson) {
-  return !beatmapset.nsfw || core.userPreferences.get('beatmapset_show_nsfw');
+  return (!beatmapset.nsfw || core.userPreferences.get('beatmapset_show_nsfw'))
+    && (!beatmapset.ai_generated || core.userPreferences.get('beatmapset_show_ai'));
 }
 
 export function showVisual(beatmapset: BeatmapsetJson, forceShowNsfw: boolean = false) {
-  return (forceShowNsfw || !beatmapset.nsfw || core.userPreferences.get('beatmapset_show_nsfw'))
+  return (forceShowNsfw || (
+    (!beatmapset.nsfw || core.userPreferences.get('beatmapset_show_nsfw'))
+    && (!beatmapset.ai_generated || core.userPreferences.get('beatmapset_show_ai'))
+  ))
     && (!beatmapset.anime_cover || core.userPreferences.get('beatmapset_show_anime_cover'));
 }
 

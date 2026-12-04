@@ -7,6 +7,7 @@ export interface FilterOption {
 }
 
 export default interface AvailableFilters {
+  ai: FilterOption[];
   extras: FilterOption[];
   general: FilterOption[];
   genres: FilterOption[];

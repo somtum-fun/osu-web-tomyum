@@ -51,6 +51,7 @@ trait BeatmapsetSearch
     protected function getEsFieldValue(string $field)
     {
         return match ($field) {
+            'ai_generated' => (bool) $this->ai_generated,
             'beatmaps' => $this->esBeatmapsValues(),
             'difficulties' => $this->esDifficultiesValues(),
             'id' => $this->getKey(),

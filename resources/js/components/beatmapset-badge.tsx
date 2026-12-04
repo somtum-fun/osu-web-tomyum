@@ -11,12 +11,17 @@ import { wikiUrl } from 'utils/url';
 interface Props {
   beatmapset: BeatmapsetJson;
   modifiers?: Modifiers;
-  type: 'featured_artist' | 'nsfw' | 'spotlight';
+  type: 'ai' | 'featured_artist' | 'nsfw' | 'spotlight';
 }
 
 export default function BeatmapsetBadge(props: Props) {
   let url: string | undefined;
   switch (props.type) {
+    case 'ai':
+      if (!props.beatmapset.ai_generated) return null;
+
+      url = '/wiki/Rules/AI_policy';
+      break;
     case 'featured_artist':
       if (props.beatmapset.track_id == null) return null;
 

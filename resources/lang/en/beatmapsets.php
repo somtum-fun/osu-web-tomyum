@@ -65,6 +65,10 @@ return [
         ],
     ],
 
+    'ai_badge' => [
+        'label' => 'AI',
+    ],
+
     'nsfw_badge' => [
         'label' => 'Explicit',
     ],
@@ -147,6 +151,9 @@ return [
         ],
 
         'info' => [
+            'ai_generated' => 'AI-generated content',
+            'ai_generated_locked_hint' => 'Only NAT or higher staff can remove the AI-generated mark.',
+            'ai_generated_self_mark_hint' => 'Once saved, only NAT or higher staff can remove this mark.',
             'description' => 'Description',
             'genre' => 'Genre',
             'language' => 'Language',
@@ -172,6 +179,23 @@ return [
             'scoreboard_switch_mode' => [
                 '_' => ':enable_link to view scores set on this beatmap.',
                 'enable_link' => 'Enable lazer mode',
+            ],
+        ],
+
+        'ai_banner' => [
+            '_' => 'This beatmap is marked as AI-generated. AI-generated beatmaps can be uploaded for casual play, but cannot be Ranked or Loved. Read our :policy_link.',
+            'policy_link' => 'AI policy',
+        ],
+
+        'ai_warning' => [
+            'details' => 'This beatmap is marked as AI-generated. AI-generated beatmaps may be uploaded on somtum.fun for casual play, and they cannot be Ranked or Loved. Read our :policy_link for details.',
+            'policy_link' => 'AI policy',
+            'title' => 'AI-Generated Beatmap',
+
+            'buttons' => [
+                'disable' => 'Always show AI-generated beatmaps',
+                'listing' => 'Back to beatmap listing',
+                'show' => 'Show beatmap',
             ],
         ],
 

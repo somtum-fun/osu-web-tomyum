@@ -264,6 +264,11 @@ export default class Header extends React.Component<Props> {
           {this.beatmapset.nsfw && (
             <span className='beatmapset-header-v2__explicit'>{trans('beatmapsets.nsfw_badge.label')}</span>
           )}
+          {this.beatmapset.ai_generated && (
+            <a className='beatmapset-header-v2__ai' href='/wiki/Rules/AI_policy'>
+              {trans('beatmapsets.ai_badge.label')}
+            </a>
+          )}
           {this.beatmapset.video && statusIcon('video')}
           {this.beatmapset.storyboard && statusIcon('storyboard')}
         </div>

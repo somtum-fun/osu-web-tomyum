@@ -18,6 +18,7 @@ return [
             'caused_disqualify_or_nomination_reset' => 'Can not delete a discussion that caused a disqualification or nomination reset.',
         ],
         'nominate' => [
+            'ai_generated' => 'AI-generated beatmaps cannot be nominated, ranked, or loved.',
             'exhausted' => 'You have reached your nomination limit for the day, please try again tomorrow.',
             'incorrect_state' => 'Error performing that action, try refreshing the page.',
             'owner' => "Can't nominate own beatmap.",
@@ -56,6 +57,10 @@ return [
     ],
 
     'beatmapset' => [
+        'ai' => [
+            'unmark_forbidden' => 'Only NAT or higher staff can remove the AI-generated mark.',
+        ],
+
         'discussion_locked' => 'This beatmap is locked for discussion.',
 
         'metadata' => [

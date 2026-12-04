@@ -36,6 +36,11 @@ return [
         'remove_from_loved' => 'Removed from Loved by :user. (:text)',
         'tags_edit' => 'Tags changed from ":old" to ":new".',
 
+        'ai_toggle' => [
+            'to_0' => 'Removed AI-generated mark',
+            'to_1' => 'Marked as AI-generated',
+        ],
+
         'nsfw_toggle' => [
             'to_0' => 'Removed explicit mark',
             'to_1' => 'Marked as explicit',
@@ -58,6 +63,7 @@ return [
     ],
 
     'type' => [
+        'ai_toggle' => 'AI-generated mark',
         'approve' => 'Approval',
         'beatmap_owner_change' => 'Difficulty owner change',
         'discussion_delete' => 'Discussion deletion',

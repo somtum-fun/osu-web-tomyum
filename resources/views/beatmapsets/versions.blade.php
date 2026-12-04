@@ -5,6 +5,7 @@
 @php
     $userPreferences = App\Models\UserProfileCustomization::forUser(Auth::user());
     $showVisual = (!$beatmapset->nsfw || $userPreferences['beatmapset_show_nsfw'])
+        && (!$beatmapset->ai_generated || $userPreferences['beatmapset_show_ai'])
         && (!$beatmapset->anime_cover ||$userPreferences['beatmapset_show_anime_cover']);
 @endphp
 

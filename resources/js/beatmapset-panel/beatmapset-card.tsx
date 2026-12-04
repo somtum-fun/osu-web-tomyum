@@ -278,6 +278,7 @@ export default class BeatmapsetCard extends React.Component<Props> {
           <div className='beatmapset-card__top-start'>
             <Icons beatmapset={this.beatmapset} />
             <Status beatmapset={this.beatmapset} />
+            {this.beatmapset.ai_generated && <span className='beatmapset-card__ai-pill'>{trans('beatmapsets.ai_badge.label')}</span>}
           </div>
           <div className='beatmapset-card__top-end'>
             {this.displayDate != null && (
@@ -341,6 +342,9 @@ export default class BeatmapsetCard extends React.Component<Props> {
             {size === 'nano' || size === 'list' ? (
               <div className='beatmapset-card__line'>
                 <Status beatmapset={this.beatmapset} />
+                {size === 'nano' && this.beatmapset.ai_generated && (
+                  <span className='beatmapset-card__ai-pill'>{trans('beatmapsets.ai_badge.label')}</span>
+                )}
                 <Mapper beatmapset={this.beatmapset} nameOnly={size === 'nano'} />
               </div>
             ) : (
@@ -348,6 +352,7 @@ export default class BeatmapsetCard extends React.Component<Props> {
                 <Mapper beatmapset={this.beatmapset} />
                 <div className='beatmapset-card__line'>
                   <Status beatmapset={this.beatmapset} />
+                  {this.beatmapset.ai_generated && <span className='beatmapset-card__ai-pill'>{trans('beatmapsets.ai_badge.label')}</span>}
                   <Difficulties {...this.props} />
                 </div>
               </>
@@ -357,6 +362,7 @@ export default class BeatmapsetCard extends React.Component<Props> {
             <>
               <div className='beatmapset-card__explicit'>
                 {this.beatmapset.nsfw && <span className='beatmapset-card__explicit-pill'>{trans('beatmapsets.nsfw_badge.label')}</span>}
+                {this.beatmapset.ai_generated && <span className='beatmapset-card__ai-pill'>{trans('beatmapsets.ai_badge.label')}</span>}
               </div>
               <div className='beatmapset-card__list-stats'>
                 <Difficulties {...this.props} />

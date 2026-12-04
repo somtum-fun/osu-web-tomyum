@@ -15,6 +15,7 @@ import { showVisual } from 'utils/beatmapset-helper';
 import { generate, setHash } from 'utils/beatmapset-page-hash';
 import { trans } from 'utils/lang';
 import { reloadPage } from 'utils/turbolinks';
+import AiWarning from './ai-warning';
 import Controller from './controller';
 import Header from './header';
 import headerLinks from './header-links';
@@ -38,8 +39,13 @@ export default class Main extends React.Component<Props> {
   }
 
   @computed
+  private get showingWarning() {
+    return this.controller.state.showingNsfwWarning || this.controller.state.showingAiWarning;
+  }
+
+  @computed
   private get headerLinksAppend() {
-    if (this.controller.state.showingNsfwWarning) return null;
+    if (this.showingWarning) return null;
 
     const entries = rulesets.map((ruleset) => {
       const beatmaps = this.controller.beatmaps.get(ruleset) ?? [];
@@ -100,7 +106,9 @@ export default class Main extends React.Component<Props> {
         {this.renderPageHeader()}
         {this.controller.state.showingNsfwWarning
           ? <NsfwWarning onClose={this.onCloseNsfwWarning} />
-          : this.renderPage()
+          : this.controller.state.showingAiWarning
+            ? <AiWarning onClose={this.onCloseAiWarning} />
+            : this.renderPage()
         }
       </div>
     );
@@ -127,9 +135,38 @@ export default class Main extends React.Component<Props> {
   };
 
   @action
+  private readonly onCloseAiWarning = () => {
+    this.controller.state.showingAiWarning = false;
+  };
+
+  @action
   private readonly onCloseNsfwWarning = () => {
     this.controller.state.showingNsfwWarning = false;
   };
+
+  private renderAiBanner() {
+    if (!this.controller.beatmapset.ai_generated) {
+      return null;
+    }
+
+    return (
+      <div className='ai-warning-banner'>
+        <span className='ai-warning-banner__icon fas fa-robot' />
+        <div className='ai-warning-banner__text'>
+          <StringWithComponent
+            mappings={{
+              policy_link: (
+                <a href='/wiki/Rules/AI_policy'>
+                  {trans('beatmapsets.show.ai_banner.policy_link')}
+                </a>
+              ),
+            }}
+            pattern={trans('beatmapsets.show.ai_banner._')}
+          />
+        </div>
+      </div>
+    );
+  }
 
   private renderDeletedNotification() {
     if (this.controller.beatmapset.deleted_at == null) {
@@ -180,6 +217,7 @@ export default class Main extends React.Component<Props> {
     return (
       <>
         <div className='osu-page osu-page--generic-compact'>
+          {this.renderAiBanner()}
           <Header controller={this.controller} />
           <Info controller={this.controller} />
 
@@ -229,7 +267,7 @@ export default class Main extends React.Component<Props> {
     return (
       <HeaderV4
         backgroundImage={
-          showVisual(this.controller.beatmapset, !this.controller.state.showingNsfwWarning)
+          showVisual(this.controller.beatmapset, !this.showingWarning)
             ? this.controller.beatmapset.covers.slimcover
             : null
         }

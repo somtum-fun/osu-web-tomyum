@@ -192,6 +192,7 @@ export default class BeatmapsetEvent extends React.PureComponent<Props> {
         }
         break;
       }
+      case 'ai_toggle':
       case 'nsfw_toggle': {
         const newState = this.props.event.comment?.new ? 'to_1' : 'to_0';
         eventType += `.${newState}`;

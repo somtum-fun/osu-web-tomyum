@@ -2,6 +2,9 @@
   "mappings": {
     "dynamic": false,
     "properties": {
+      "ai_generated": {
+        "type": "boolean"
+      },
       "approved": {
         "type": "long"
       },

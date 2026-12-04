@@ -30,6 +30,7 @@ class BeatmapsetSearchParams extends SearchParams
     public ?array $favouriteCount = null;
     public ?int $featuredArtist = null;
     public ?int $genre = null;
+    public bool $includeAi = UserProfileCustomization::DEFAULTS['beatmapset_show_ai'];
     public bool $includeConverts = false;
     public bool $includeNsfw = UserProfileCustomization::DEFAULTS['beatmapset_show_nsfw'];
     public ?array $keys = null;

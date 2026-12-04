@@ -211,7 +211,9 @@ export class Nominator extends React.Component<Props> {
     }
 
     let tooltipText: string | undefined;
-    if (this.props.discussionsState.unresolvedDiscussionTotalCount > 0) {
+    if (this.beatmapset.ai_generated) {
+      tooltipText = trans('beatmaps.nominations.ai_generated');
+    } else if (this.props.discussionsState.unresolvedDiscussionTotalCount > 0) {
       tooltipText = trans('beatmaps.nominations.unresolved_issues');
     } else if (this.beatmapset.nominations.nominated) {
       tooltipText = trans('beatmaps.nominations.already_nominated');

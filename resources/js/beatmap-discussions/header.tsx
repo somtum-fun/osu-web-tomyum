@@ -154,6 +154,7 @@ export class Header extends React.Component<Props> {
                   {trans('beatmapsets.show.details.by_artist', { artist: getArtist(this.beatmapset) })}
                 </span>
                 <BeatmapsetBadge beatmapset={this.beatmapset} type='nsfw' />
+                <BeatmapsetBadge beatmapset={this.beatmapset} type='ai' />
                 <BeatmapsetBadge beatmapset={this.beatmapset} type='spotlight' />
                 <BeatmapsetBadge beatmapset={this.beatmapset} type='featured_artist' />
               </h1>

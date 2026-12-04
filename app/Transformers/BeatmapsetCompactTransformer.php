@@ -61,6 +61,7 @@ class BeatmapsetCompactTransformer extends TransformerAbstract
     public function transform(Beatmapset $beatmapset)
     {
         return [
+            'ai_generated' => (bool) $beatmapset->ai_generated,
             'anime_cover' => $beatmapset->anime_cover,
             'artist' => $beatmapset->artist,
             'artist_unicode' => $beatmapset->artist_unicode,
@@ -180,6 +181,7 @@ class BeatmapsetCompactTransformer extends TransformerAbstract
         return $this->primitive([
             'can_beatmap_update_owner' => priv_check('BeatmapUpdateOwner', $beatmapset)->can(),
             'can_delete' => !$beatmapset->isScoreable() && priv_check('BeatmapsetDelete', $beatmapset)->can(),
+            'can_edit_ai' => priv_check('BeatmapsetAiEdit', $beatmapset)->can(),
             'can_edit_metadata' => priv_check('BeatmapsetMetadataEdit', $beatmapset)->can(),
             'can_edit_offset' => priv_check('BeatmapsetOffsetEdit')->can(),
             'can_edit_tags' => priv_check('BeatmapsetTagsEdit')->can(),
@@ -187,6 +189,7 @@ class BeatmapsetCompactTransformer extends TransformerAbstract
             'can_hype_reason' => $hypeValidation['message'] ?? null,
             'can_love' => $beatmapset->isLoveable() && priv_check('BeatmapsetLove')->can(),
             'can_remove_from_loved' => $beatmapset->isLoved() && priv_check('BeatmapsetRemoveFromLoved')->can(),
+            'can_unmark_ai' => priv_check('BeatmapsetAiUnmark', $beatmapset)->can(),
             'is_watching' => BeatmapsetWatch::check($beatmapset, Auth::user()),
             'new_hype_time' => json_time($currentUser?->newHypeTime()),
             'nomination_modes' => $currentUser?->nominationModes(),

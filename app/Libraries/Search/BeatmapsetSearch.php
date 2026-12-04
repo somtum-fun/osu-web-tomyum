@@ -71,6 +71,7 @@ class BeatmapsetSearch extends RecordSearch
         $this->addLanguageFilter($query);
         $this->addExtraFilter($query);
         $this->addNsfwFilter($query);
+        $this->addAiFilter($query);
         $this->addRankedFilter($query);
         $this->addSpotlightsFilter($query);
 
@@ -230,6 +231,13 @@ class BeatmapsetSearch extends RecordSearch
     {
         if (!$this->params->includeNsfw) {
             $query->filter(['term' => ['nsfw' => false]]);
+        }
+    }
+
+    private function addAiFilter($query)
+    {
+        if (!$this->params->includeAi) {
+            $query->mustNot(['term' => ['ai_generated' => true]]);
         }
     }
 

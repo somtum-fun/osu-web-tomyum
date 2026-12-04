@@ -208,6 +208,9 @@ class BnSetsController extends Controller
                 ? 'Only the NAT and admins rank directly. Nominate it on the site (or qualify it here): it ranks after the qualified period.'
                 : 'BNs on probation nominate on the site: the set qualifies with enough nominations.');
         }
+        if (in_array($status, ['ranked', 'approved', 'qualified', 'loved'], true) && Beatmapset::find($setId)?->ai_generated) {
+            return $this->back($setId, 'error', osu_trans('beatmaps.nominations.ai_generated'));
+        }
 
         $beatmapIds = array_values(array_map('intval', Request::input('beatmaps') ?? []));
         $response = $this->tomyum()->post("/beatmapsets/{$setId}/status", [
@@ -305,6 +308,9 @@ class BnSetsController extends Controller
             return $this->back($setId, 'error', "The website doesn't have this set yet.");
         }
         $this->ensure(Beatmapset::tomyumCanOpenForNominations(Auth::user()));
+        if ($beatmapset->ai_generated) {
+            return $this->back($setId, 'error', osu_trans('beatmaps.nominations.ai_generated'));
+        }
         if (!$beatmapset->tomyumIsOsuUnranked()) {
             return $this->back($setId, 'error', 'Only sets osu! has as graveyard or WIP can be opened for nominations.');
         }
@@ -343,6 +349,9 @@ class BnSetsController extends Controller
         $beatmapset = Beatmapset::find($setId);
         if ($beatmapset === null) {
             return $this->back($setId, 'error', "The website doesn't have this set yet.");
+        }
+        if ($beatmapset->ai_generated) {
+            return $this->back($setId, 'error', osu_trans('beatmaps.nominations.ai_generated'));
         }
 
         $names = array_values(array_unique(array_filter(array_map('trim', preg_split('/[,\n]/', (string) Request::input('nominators'))))));

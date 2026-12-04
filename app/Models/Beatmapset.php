@@ -44,6 +44,7 @@ use Illuminate\Database\QueryException;
 
 /**
  * @property bool $active
+ * @property bool $ai_generated
  * @property bool $anime_cover
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Beatmap> $allBeatmaps
  * @property int $approved
@@ -124,6 +125,7 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
 
     const CASTS = [
         'active' => 'boolean',
+        'ai_generated' => 'boolean',
         'anime_cover' => 'boolean',
         'approved_date' => 'datetime',
         'comment_locked' => 'boolean',
@@ -236,6 +238,7 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
             ->where('scores.ended_at', '>', now()->subDays(7))
             ->where('osu_beatmapsets.approved', '>', 0)
             ->where('osu_beatmapsets.nsfw', false)
+            ->where('osu_beatmapsets.ai_generated', false)
             ->whereNull('osu_beatmapsets.deleted_at')
             ->groupBy('osu_beatmaps.beatmapset_id')
             ->orderByRaw('COUNT(DISTINCT scores.user_id) DESC, COUNT(*) DESC')
@@ -251,6 +254,7 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
             ->hasMode($rulesetId)
             ->where('approved_date', '>', now()->subDays(30))
             ->where('nsfw', false)
+            ->where('ai_generated', false)
             ->select('beatmapset_id');
 
         $favourited = FavouriteBeatmapset::select('beatmapset_id')
@@ -272,8 +276,8 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
 
         return Cache::remember("beatmapsets_latest_{$count}", 3600, function () use ($count) {
             // We union here so mysql can use indexes to speed this up
-            $ranked = self::ranked()->active()->where('nsfw', false)->orderBy('approved_date', 'desc')->limit($count);
-            $approved = self::approved()->active()->where('nsfw', false)->orderBy('approved_date', 'desc')->limit($count);
+            $ranked = self::ranked()->active()->where('nsfw', false)->where('ai_generated', false)->orderBy('approved_date', 'desc')->limit($count);
+            $approved = self::approved()->active()->where('nsfw', false)->where('ai_generated', false)->orderBy('approved_date', 'desc')->limit($count);
 
             return $ranked->union($approved)->orderBy('approved_date', 'desc')->limit($count)->get();
         });
@@ -426,6 +430,7 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
     {
         return $query->qualified()
             ->withoutTrashed()
+            ->where('ai_generated', false)
             ->withModesForRanking($ruleset->value)
             ->where('queued_at', '<', now()->subDays($GLOBALS['cfg']['osu']['beatmapset']['minimum_days_for_rank']))
             ->whereDoesntHave('beatmapDiscussions', fn ($q) => $q->openIssues());
@@ -483,7 +488,7 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
 
     public function isLoveable()
     {
-        return $this->approved <= 0;
+        return $this->approved <= 0 && !$this->ai_generated;
     }
 
     public function isScoreable()
@@ -852,6 +857,10 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
 
     public function qualify(User $user)
     {
+        if ($this->ai_generated) {
+            throw new InvariantException(osu_trans('beatmaps.nominations.ai_generated'));
+        }
+
         if (!$this->isPending()) {
             throw new InvariantException('cannot qualify a beatmapset not in a pending state.');
         }
@@ -892,6 +901,13 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
 
     public function love(User $user, ?array $beatmapIds = null)
     {
+        if ($this->ai_generated) {
+            return [
+                'result' => false,
+                'message' => osu_trans('beatmaps.nominations.ai_generated'),
+            ];
+        }
+
         if (!$this->isLoveable()) {
             return [
                 'result' => false,
@@ -944,7 +960,8 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
     public function rank()
     {
         if (
-            !$this->isQualified()
+            $this->ai_generated
+            || !$this->isQualified()
             || $this->beatmapDiscussions()->openIssues()->exists()
         ) {
             return false;
@@ -1124,6 +1141,7 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
             'thread_icon_date_json' => $this->getJsonTimeFast($key),
 
             'active',
+            'ai_generated',
             'anime_cover',
             'comment_locked',
             'discussion_locked',
@@ -1192,7 +1210,8 @@ class Beatmapset extends Model implements AfterCommit, CommentableInterface, Ind
      */
     public function tomyumIsOsuUnranked(): bool
     {
-        return $this->getKey() < \App\Http\Controllers\Panel\BnController::CUSTOM_ID_FLOOR
+        return !$this->ai_generated
+            && $this->getKey() < \App\Http\Controllers\Panel\BnController::CUSTOM_ID_FLOOR
             && in_array($this->approved, [static::STATES['graveyard'], static::STATES['wip']], true);
     }
 

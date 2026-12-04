@@ -9,6 +9,7 @@ import { action, makeObservable, observable, runInAction } from 'mobx';
 import { observer } from 'mobx-react';
 import * as React from 'react';
 import { onError } from 'utils/ajax';
+import { classWithModifiers } from 'utils/css';
 import { parseJson } from 'utils/json';
 import { trans } from 'utils/lang';
 import { getInt } from 'utils/math';
@@ -31,6 +32,7 @@ function languages() {
 
 @observer
 export default class MetadataEditor extends React.Component<Props> {
+  @observable private aiGenerated: boolean;
   @observable private genreId: number;
   @observable private languageId: number;
   @observable private nsfw: boolean;
@@ -40,6 +42,18 @@ export default class MetadataEditor extends React.Component<Props> {
 
   private get controller() {
     return this.props.controller;
+  }
+
+  private get canEditAi() {
+    return this.controller.beatmapset.current_user_attributes.can_edit_ai;
+  }
+
+  private get canUnmarkAi() {
+    return this.controller.beatmapset.current_user_attributes.can_unmark_ai;
+  }
+
+  private get showAiField() {
+    return this.canEditAi || this.controller.beatmapset.ai_generated;
   }
 
   private get canEditOffset() {
@@ -54,6 +68,7 @@ export default class MetadataEditor extends React.Component<Props> {
     super(props);
 
     const initialState = runInAction(() => ({
+      aiGenerated: this.controller.beatmapset.ai_generated,
       genreId: this.controller.beatmapset.genre.id ?? 0,
       languageId: this.controller.beatmapset.language.id ?? 0,
       nsfw: this.controller.beatmapset.nsfw,
@@ -61,6 +76,7 @@ export default class MetadataEditor extends React.Component<Props> {
       tags: this.controller.beatmapset.tags,
     }));
 
+    this.aiGenerated = initialState.aiGenerated;
     this.genreId = initialState.genreId;
     this.languageId = initialState.languageId;
     this.nsfw = initialState.nsfw;
@@ -171,6 +187,44 @@ export default class MetadataEditor extends React.Component<Props> {
           </label>
         </div>
 
+        {this.showAiField && (
+          <>
+            <div className='simple-form__row'>
+              <div className='simple-form__label'>
+                {trans('beatmapsets.show.info.ai_generated')}
+              </div>
+
+              <label className={classWithModifiers('osu-switch-v2', { disabled: !this.canEditAi })}>
+                <input
+                  checked={this.aiGenerated}
+                  className='osu-switch-v2__input'
+                  disabled={!this.canEditAi}
+                  name='beatmapset[ai_generated]'
+                  onChange={this.setAiGenerated}
+                  type='checkbox'
+                />
+                <span className='osu-switch-v2__content' />
+              </label>
+            </div>
+
+            {this.controller.beatmapset.ai_generated && !this.canUnmarkAi && (
+              <div className='simple-form__row simple-form__row--no-label'>
+                <p className='simple-form__info'>
+                  {trans('beatmapsets.show.info.ai_generated_locked_hint')}
+                </p>
+              </div>
+            )}
+
+            {!this.controller.beatmapset.ai_generated && this.canEditAi && !this.canUnmarkAi && this.aiGenerated && (
+              <div className='simple-form__row simple-form__row--no-label'>
+                <p className='simple-form__info'>
+                  {trans('beatmapsets.show.info.ai_generated_self_mark_hint')}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+
         <div className='simple-form__row simple-form__row--no-label'>
           <div className='simple-form__buttons'>
             <div className='simple-form__button'>
@@ -204,6 +258,9 @@ export default class MetadataEditor extends React.Component<Props> {
   private readonly save = () => {
     this.xhr = $.ajax(route('beatmapsets.update', { beatmapset: this.controller.beatmapset.id }), {
       data: { beatmapset: {
+        ai_generated: this.canEditAi && this.aiGenerated !== this.controller.beatmapset.ai_generated
+          ? this.aiGenerated
+          : undefined,
         genre_id: this.genreId,
         language_id: this.languageId,
         nsfw: this.nsfw,
@@ -229,6 +286,12 @@ export default class MetadataEditor extends React.Component<Props> {
   @action
   private readonly setLanguageId = (e: React.ChangeEvent<HTMLSelectElement>) => {
     this.languageId = parseInt(e.currentTarget.value, 10);
+  };
+
+  @action
+  private readonly setAiGenerated = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!this.canEditAi) return;
+    this.aiGenerated = e.currentTarget.checked;
   };
 
   @action

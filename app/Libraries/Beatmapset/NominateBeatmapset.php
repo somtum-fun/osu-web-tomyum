@@ -96,6 +96,10 @@ class NominateBeatmapset
 
     private function assertValidState(): void
     {
+        if ($this->beatmapset->ai_generated) {
+            throw new InvariantException(osu_trans('beatmaps.nominations.ai_generated'));
+        }
+
         if (!$this->beatmapset->isPending()) {
             throw new InvariantException(osu_trans('beatmaps.nominations.incorrect_state'));
         }

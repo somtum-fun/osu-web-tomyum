@@ -63,6 +63,7 @@ class BeatmapsetSearchRequestParams extends BeatmapsetSearchParams
         static $validRanks = ['A', 'B', 'C', 'D', 'S', 'SH', 'X', 'XH'];
 
         $params = get_params($request, null, [
+            'ai:bool',
             'c',
             'e',
             'g:int',
@@ -111,6 +112,9 @@ class BeatmapsetSearchRequestParams extends BeatmapsetSearchParams
 
             $this->includeNsfw = $params['nsfw']
                 ?? UserProfileCustomization::forUser($user)['beatmapset_show_nsfw'];
+
+            $this->includeAi = $params['ai']
+                ?? UserProfileCustomization::forUser($user)['beatmapset_show_ai'];
         } else {
             $sort = null;
         }
@@ -171,7 +175,12 @@ class BeatmapsetSearchRequestParams extends BeatmapsetSearchParams
             ['id' => true, 'name' => osu_trans('beatmaps.nsfw.include')],
         ];
 
-        return compact('extras', 'general', 'genres', 'languages', 'modes', 'nsfw', 'played', 'ranks', 'statuses');
+        $ai = [
+            ['id' => false, 'name' => osu_trans('beatmaps.ai.exclude')],
+            ['id' => true, 'name' => osu_trans('beatmaps.ai.include')],
+        ];
+
+        return compact('ai', 'extras', 'general', 'genres', 'languages', 'modes', 'nsfw', 'played', 'ranks', 'statuses');
     }
 
     public function getSort(): ?string

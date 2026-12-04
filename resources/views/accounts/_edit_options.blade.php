@@ -128,6 +128,29 @@
                     </div>
                 </label>
             </div>
+
+            <div
+                class="account-edit-entry account-edit-entry--no-label js-account-edit js-account-edit-auto-submit"
+                data-url="{{ route('account.options') }}"
+                data-skip-ajax-error-popup="1"
+                data-user-preferences-update="1"
+            >
+                <label class="account-edit-entry__checkbox">
+                    @include('objects._switch', ['locals' => [
+                        'additionalClass'=> 'js-account-edit__input',
+                        'checked' => $customization['beatmapset_show_ai'],
+                        'name' => 'user_profile_customization[beatmapset_show_ai]',
+                    ]])
+
+                    <span class="account-edit-entry__checkbox-label">
+                        {{ osu_trans('accounts.options.beatmapset_show_ai') }}
+                    </span>
+
+                    <div class="account-edit-entry__checkbox-status">
+                        @include('accounts._edit_entry_status', ['modifiers' => ['left']])
+                    </div>
+                </label>
+            </div>
         </div>
     </div>
 </div>

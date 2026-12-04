@@ -65,6 +65,7 @@ export type BeatmapsetStatus =
 export interface CurrentUserAttributes {
   can_beatmap_update_owner: boolean;
   can_delete: boolean;
+  can_edit_ai: boolean;
   can_edit_metadata: boolean;
   can_edit_offset: boolean;
   can_edit_tags: boolean;
@@ -72,6 +73,7 @@ export interface CurrentUserAttributes {
   can_hype_reason: string;
   can_love: boolean;
   can_remove_from_loved: boolean;
+  can_unmark_ai: boolean;
   is_watching: boolean;
   new_hype_time: string | null;
   nomination_modes: Partial<Record<Ruleset, 'full' | 'limited'>> | null;
@@ -114,6 +116,7 @@ interface HypeData {
 }
 
 interface BeatmapsetJsonDefaultAttributes {
+  ai_generated: boolean;
   anime_cover: boolean;
   artist: string;
   artist_unicode: string;
@@ -141,6 +144,7 @@ export default BeatmapsetJson;
 
 export function deletedBeatmapset(): BeatmapsetJson {
   return {
+    ai_generated: false,
     anime_cover: false,
     artist: '',
     artist_unicode: '',

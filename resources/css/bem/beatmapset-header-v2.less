@@ -83,6 +83,23 @@
     text-transform: uppercase;
   }
 
+  &__ai {
+    .link-plain();
+    background-color: hsl(var(--hsl-purple-3));
+    border: 1px solid hsla(var(--hsl-purple-1), 0.55);
+    border-radius: 10000px;
+    color: #fff;
+    font-size: @font-size--small;
+    font-weight: 700;
+    padding: 4px 12px;
+    text-transform: uppercase;
+
+    .link-hover({
+      background-color: hsl(var(--hsl-purple-2));
+      color: #fff;
+    });
+  }
+
   &__preview,
   &__cover-toggle {
     .reset-input();

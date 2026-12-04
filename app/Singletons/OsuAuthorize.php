@@ -631,6 +631,10 @@ class OsuAuthorize
             return 'unauthorized';
         }
 
+        if ($beatmapset->ai_generated) {
+            return $prefix.'ai_generated';
+        }
+
         if ($beatmapset->approved !== Beatmapset::STATES['pending']) {
             return $prefix.'incorrect_state';
         }
@@ -818,7 +822,7 @@ class OsuAuthorize
         $this->ensureLoggedIn($user);
         $this->ensureCleanRecord($user);
 
-        if ($user->isModerator()) {
+        if ($user->isModerator() || $user->isDev()) {
             return 'ok';
         }
 
@@ -878,11 +882,50 @@ class OsuAuthorize
     {
         $this->ensureLoggedIn($user);
 
-        if ($user->isModerator()) {
+        if ($user->isModerator() || $user->isDev()) {
             return 'ok';
         }
 
         return 'unauthorized';
+    }
+
+    public function checkBeatmapsetAiEdit(?User $user, Beatmapset $beatmapset): string
+    {
+        $this->ensureLoggedIn($user);
+        $this->ensureCleanRecord($user);
+
+        if ($user->isNAT() || $user->isGMT() || $user->isAdmin() || $user->isDev()) {
+            return 'ok';
+        }
+
+        if ($user->getKey() === $beatmapset->user_id) {
+            if ($beatmapset->ai_generated) {
+                return 'beatmapset.ai.unmark_forbidden';
+            }
+
+            static $ownerEditable = [
+                Beatmapset::STATES['graveyard'],
+                Beatmapset::STATES['wip'],
+                Beatmapset::STATES['pending'],
+            ];
+            if (in_array($beatmapset->approved, $ownerEditable, true) && !$beatmapset->hasNominations()) {
+                return 'ok';
+            }
+        }
+
+        return 'unauthorized';
+    }
+
+    public function checkBeatmapsetAiUnmark(?User $user, Beatmapset $beatmapset): string
+    {
+        $this->ensureLoggedIn($user);
+        $this->ensureCleanRecord($user);
+
+        if ($user->isNAT() || $user->isGMT() || $user->isAdmin() || $user->isDev()) {
+            return 'ok';
+        }
+
+        return 'beatmapset.ai.unmark_forbidden';
     }
 
     /**

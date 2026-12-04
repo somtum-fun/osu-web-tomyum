@@ -8,10 +8,12 @@
     $showVisual = true;
     $isAnimeCover = $beatmapset->anime_cover;
     $isNsfw = $beatmapset->nsfw;
+    $isAiGenerated = $beatmapset->ai_generated;
 
-    if ($isNsfw || $isAnimeCover) {
+    if ($isNsfw || $isAnimeCover || $isAiGenerated) {
         $preferences = App\Models\UserProfileCustomization::forUser(Auth::user());
         $showVisual = (!$isNsfw || $preferences['beatmapset_show_nsfw'])
+            && (!$isAiGenerated || $preferences['beatmapset_show_ai'])
             && (!$isAnimeCover || $preferences['beatmapset_show_anime_cover']);
     }
 

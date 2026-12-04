@@ -200,6 +200,14 @@ interface LanguageEditEvent extends BaseBeatmapsetEvent {
   type: 'language_edit';
 }
 
+interface AiToggleEvent extends BaseBeatmapsetEvent {
+  comment: {
+    new: boolean;
+    old: boolean;
+  };
+  type: 'ai_toggle';
+}
+
 interface NsfwToggleEvent extends BaseBeatmapsetEvent {
   comment: {
     new: boolean;
@@ -262,6 +270,7 @@ type BeatmapsetEventJson =
 
   | GenreEditEvent
   | LanguageEditEvent
+  | AiToggleEvent
   | NsfwToggleEvent
   | OffsetEditEvent
 

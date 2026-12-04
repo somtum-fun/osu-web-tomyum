@@ -27,6 +27,7 @@ interface State {
   beatmapId?: BeatmapJsonForBeatmapsetShow['id'];
   beatmapset: BeatmapsetJsonForShow;
   playmode?: BeatmapJsonForBeatmapsetShow['mode'];
+  showingAiWarning: boolean;
   showingNsfwWarning: boolean;
 }
 
@@ -145,6 +146,7 @@ export default class Controller {
         beatmapId: optionsHash.beatmapId,
         beatmapset,
         playmode: optionsHash.playmode,
+        showingAiWarning: beatmapset.ai_generated && runInAction(() => !core.userPreferences.get('beatmapset_show_ai')),
         showingNsfwWarning: beatmapset.nsfw && runInAction(() => !core.userPreferences.get('beatmapset_show_nsfw')),
       };
     }

@@ -304,14 +304,16 @@
     line-height: 1;
   }
 
-  // List: the explicit pill, the difficulties over the numbers, the buttons
+  // List: the explicit/AI pills, the difficulties over the numbers, the buttons
   &__explicit {
+    align-items: center;
     display: flex;
     flex: none;
+    gap: 4px;
     justify-content: flex-end;
     padding-right: 10px;
     position: relative;
-    width: 80px;
+    width: 105px;
 
     @media @mobile {
       display: none;
@@ -326,6 +328,25 @@
     line-height: 14px;
     padding: 0 8px;
     text-transform: uppercase;
+  }
+
+  &__ai-pill {
+    background-color: hsl(var(--hsl-purple-3));
+    border: 1px solid hsla(var(--hsl-purple-1), 0.5);
+    border-radius: 10000px;
+    color: #fff;
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+    padding: 0 7px;
+    text-transform: uppercase;
+
+    .@{_top}--nano & {
+      font-size: 10px;
+      line-height: 12px;
+      padding: 0 5px;
+    }
   }
 
   &__list-stats {

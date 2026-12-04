@@ -52,6 +52,7 @@ class BeatmapsetEvent extends Model
     const GENRE_EDIT = 'genre_edit';
     const LANGUAGE_EDIT = 'language_edit';
     const NSFW_TOGGLE = 'nsfw_toggle';
+    const AI_TOGGLE = 'ai_toggle';
     const OFFSET_EDIT = 'offset_edit';
     const TAGS_EDIT = 'tags_edit';
 
@@ -219,6 +220,7 @@ class BeatmapsetEvent extends Model
                     static::GENRE_EDIT,
                     static::LANGUAGE_EDIT,
                     static::NSFW_TOGGLE,
+                    static::AI_TOGGLE,
                     static::OFFSET_EDIT,
                     static::TAGS_EDIT,
 

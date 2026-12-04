@@ -198,6 +198,7 @@ return [
     ],
 
     'nominations' => [
+        'ai_generated' => 'AI-generated beatmaps cannot be nominated, ranked, or loved.',
         'already_nominated' => 'You\'ve already nominated this beatmap.',
         'cannot_nominate' => 'You cannot nominate this beatmap game mode.',
         'delete' => 'Delete',
@@ -253,6 +254,7 @@ return [
             'not-found' => 'no results',
             'not-found-quote' => '... nope, nothing found.',
             'filters' => [
+                'ai' => 'AI-generated Content',
                 'extra' => 'Extra',
                 'general' => 'General',
                 'genre' => 'Genre',
@@ -347,6 +349,11 @@ return [
         'instrumental' => 'Instrumental',
         'other' => 'Other',
         'unspecified' => 'Unspecified',
+    ],
+
+    'ai' => [
+        'exclude' => 'Hide',
+        'include' => 'Show',
     ],
 
     'nsfw' => [

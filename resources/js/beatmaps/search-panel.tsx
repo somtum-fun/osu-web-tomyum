@@ -258,6 +258,7 @@ export class SearchPanel extends React.Component<Props> {
           <div className='beatmapsets-search__column'>
             <Filter column name='played' options={filters.played} />
             <Filter column name='nsfw' options={filters.nsfw} />
+            <Filter column name='ai' options={filters.ai} />
           </div>
         </div>
       </div>

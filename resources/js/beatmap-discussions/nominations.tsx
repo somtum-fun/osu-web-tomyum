@@ -593,7 +593,7 @@ export class Nominations extends React.Component<Props> {
   private renderOpenForNominationsButton() {
     const user = core.currentUser;
     const status = this.beatmapset.status;
-    if (user == null || !(user.is_bng || user.is_nat || user.is_admin)) return;
+    if (user == null || this.beatmapset.ai_generated || !(user.is_bng || user.is_nat || user.is_admin)) return;
     if ((status !== 'graveyard' && status !== 'wip') || this.beatmapset.id >= customIdFloor) return;
 
     return (

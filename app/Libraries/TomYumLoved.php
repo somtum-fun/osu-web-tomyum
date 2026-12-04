@@ -147,6 +147,9 @@ class TomYumLoved
         if ($set->isLoved()) {
             return [false, "{$name} is Loved already.", null];
         }
+        if ($set->ai_generated) {
+            return [false, osu_trans('beatmaps.nominations.ai_generated'), null];
+        }
         if (!$set->isLoveable()) {
             return [false, "{$name} is {$set->status()}: only graveyard, WIP and pending maps can be Loved.", null];
         }
@@ -250,6 +253,9 @@ class TomYumLoved
                 return [false, 'The map is gone from the server.'];
             }
             if (!$set->isLoved()) {
+                if ($set->ai_generated) {
+                    return [false, osu_trans('beatmaps.nominations.ai_generated')];
+                }
                 if (!$set->isLoveable()) {
                     return [false, "It's {$set->status()} now, so it can't be Loved."];
                 }
