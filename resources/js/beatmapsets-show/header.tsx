@@ -678,37 +678,65 @@ export default class Header extends React.Component<Props> {
     </div>
   );
 
-  // TomYum: BNs, the NAT and admins read an osu! set again from bancho (details, and its status
-  // unless staff set one here), or put its status back to osu!'s; the BN panel shows the result.
+  // TomYum: BNs, the NAT and admins open the BN panel for any set (including custom/AI sets), and on
+  // osu!'s sets can re-sync details from bancho or restore osu!'s own status.
   private renderStaffSyncItems() {
     const user = core.currentUser;
-    if (user == null || this.beatmapset.id >= 10_000_000 || !(user.is_admin || user.is_bng || user.is_nat)) {
+    if (user == null || !(user.is_admin || user.is_bng || user.is_nat)) {
       return null;
     }
+
+    const canApproveAi = this.beatmapset.ai_generated
+      && this.beatmapset.status !== 'approved'
+      && (user.is_admin || user.is_nat || user.is_full_bn);
 
     return (
       <>
         <a
           className='simple-menu__item'
-          data-method='post'
-          href={route('panel.bn.sets.refresh', { set: this.beatmapset.id })}
-          rel='nofollow'
+          href={route('panel.bn.sets.show', { set: this.beatmapset.id })}
         >
-          <span className='fas fa-sync-alt' />
-          {' Sync from osu!'}
+          <span className='fas fa-sliders-h' />
+          {' Manage in BN panel'}
         </a>
-        {(user.is_admin || user.is_nat || user.is_full_bn) && (
+        {canApproveAi && (
           <a
             className='simple-menu__item'
-            data-confirm="Put every difficulty back to osu!'s own status? Statuses set here and the current nominations are dropped."
+            data-confirm='Approve all difficulties of this AI-generated beatmapset? (Use Manage in BN panel to approve individual difficulties.)'
             data-method='post'
-            data-params='status=bancho'
+            data-params='status=approved'
             href={route('panel.bn.sets.status', { set: this.beatmapset.id })}
             rel='nofollow'
           >
-            <span className='fas fa-undo' />
-            {" Status back to osu!'s"}
+            <span className='fas fa-check-circle' />
+            {' Approve AI beatmapset'}
           </a>
+        )}
+        {this.beatmapset.id < 10_000_000 && (
+          <>
+            <a
+              className='simple-menu__item'
+              data-method='post'
+              href={route('panel.bn.sets.refresh', { set: this.beatmapset.id })}
+              rel='nofollow'
+            >
+              <span className='fas fa-sync-alt' />
+              {' Sync from osu!'}
+            </a>
+            {(user.is_admin || user.is_nat || user.is_full_bn) && (
+              <a
+                className='simple-menu__item'
+                data-confirm="Put every difficulty back to osu!'s own status? Statuses set here and the current nominations are dropped."
+                data-method='post'
+                data-params='status=bancho'
+                href={route('panel.bn.sets.status', { set: this.beatmapset.id })}
+                rel='nofollow'
+              >
+                <span className='fas fa-undo' />
+                {" Status back to osu!'s"}
+              </a>
+            )}
+          </>
         )}
       </>
     );

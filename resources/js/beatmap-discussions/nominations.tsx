@@ -127,7 +127,9 @@ export class Nominations extends React.Component<Props> {
               discussionsState={this.props.discussionsState}
               store={this.props.store}
             />
+            {this.renderAiApproveButton()}
             {this.renderOpenForNominationsButton()}
+            {this.renderBnPanelButton()}
             {this.renderDiscussionLockButton()}
             {this.renderLoveButton()}
             {this.renderRemoveFromLovedButton()}
@@ -500,6 +502,7 @@ export class Nominations extends React.Component<Props> {
   // who hyped and who nominated under them.
   private renderPathToRanking() {
     const beatmapset = this.beatmapset;
+    if (beatmapset.ai_generated) return null;
     // TomYum: osu!'s graveyard sets can be hyped (asking the BNs to open them) and show the path too.
     if (!pathStatuses.has(beatmapset.status) && !beatmapset.can_be_hyped) return null;
 
@@ -586,6 +589,58 @@ export class Nominations extends React.Component<Props> {
         </div>
         {names != null && <div className={`${bn}__stage-names`}>{names}</div>}
       </div>
+    );
+  }
+
+  // TomYum: Full BNs, NAT and admins may grant (or remove) Approved status on AI-generated sets.
+  private renderAiApproveButton() {
+    const user = core.currentUser;
+    if (user == null || !this.beatmapset.ai_generated || !(user.is_admin || user.is_nat || user.is_full_bn)) {
+      return;
+    }
+
+    if (this.beatmapset.status === 'approved') {
+      return (
+        <BigButton
+          href={route('panel.bn.sets.status', { set: this.beatmapset.id })}
+          icon='fas fa-undo'
+          modifiers='warning'
+          props={{
+            'data-confirm': 'Move this AI-generated beatmapset back to Pending (unranked)?',
+            'data-method': 'post',
+            'data-params': 'status=pending',
+            rel: 'nofollow',
+          }}
+          text='Unapprove'
+        />
+      );
+    }
+
+    return (
+      <BigButton
+        href={route('panel.bn.sets.status', { set: this.beatmapset.id })}
+        icon='fas fa-check-circle'
+        props={{
+          'data-confirm': 'Approve all difficulties of this AI-generated beatmapset? (Open BN Panel to approve individual difficulties.)',
+          'data-method': 'post',
+          'data-params': 'status=approved',
+          rel: 'nofollow',
+        }}
+        text='Approve'
+      />
+    );
+  }
+
+  private renderBnPanelButton() {
+    const user = core.currentUser;
+    if (user == null || !(user.is_admin || user.is_nat || user.is_bng)) return;
+
+    return (
+      <BigButton
+        href={route('panel.bn.sets.show', { set: this.beatmapset.id })}
+        icon='fas fa-sliders-h'
+        text='BN Panel'
+      />
     );
   }
 
