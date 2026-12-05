@@ -690,7 +690,14 @@
         "Name": "Relax",
         "Description": "You don't need to click. Give your clicking/tapping fingers a break from the heat of things.",
         "Type": "Automation",
-        "Settings": [],
+        "Settings": [
+          {
+            "Name": "perfect_timing",
+            "Type": "boolean",
+            "Label": "Perfect timing",
+            "Description": "Make things harder by only triggering hits precisely at objects' start times."
+          }
+        ],
         "IncompatibleMods": [
           "AL",
           "SG",
