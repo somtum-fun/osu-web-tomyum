@@ -198,7 +198,7 @@ return [
     ],
 
     'nominations' => [
-        'ai_generated' => 'AI-generated beatmaps cannot be nominated, ranked, or loved.',
+        'ai_generated' => 'AI-generated beatmaps cannot be nominated, qualified, ranked, or loved (maximum status is Approved).',
         'already_nominated' => 'You\'ve already nominated this beatmap.',
         'cannot_nominate' => 'You cannot nominate this beatmap game mode.',
         'delete' => 'Delete',

@@ -183,12 +183,12 @@ return [
         ],
 
         'ai_banner' => [
-            '_' => 'This beatmap is marked as AI-generated. AI-generated beatmaps can be uploaded for casual play, but cannot be Ranked or Loved. Read our :policy_link.',
+            '_' => 'This beatmap is marked as AI-generated. AI-generated beatmaps cannot be Ranked or Loved (maximum status is Approved, at NAT/BN discretion). Read our :policy_link.',
             'policy_link' => 'AI policy',
         ],
 
         'ai_warning' => [
-            'details' => 'This beatmap is marked as AI-generated. AI-generated beatmaps may be uploaded on somtum.fun for casual play, and they cannot be Ranked or Loved. Read our :policy_link for details.',
+            'details' => 'This beatmap is marked as AI-generated. AI-generated beatmaps cannot be Ranked or Loved on somtum.fun — the highest status they can receive is Approved, at NAT/BN discretion. Read our :policy_link for details.',
             'policy_link' => 'AI policy',
             'title' => 'AI-Generated Beatmap',
 
