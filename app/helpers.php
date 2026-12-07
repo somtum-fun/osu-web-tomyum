@@ -386,26 +386,30 @@ function datadog_increment(string $stat, array|string|null $tags = null, int $va
     );
 }
 
-function datadog_timing(callable $callable, $stat, ?array $tag = null)
+function datadog_timing(callable $callable, $stat, ?array $datadogTag = null, ?array $tag = null)
 {
+    $sentryData = [...($datadogTag ?? []), ...($tag ?? [])];
     $startTime = microtime(true);
 
-    $result = $callable();
+    $spanContext = \Sentry\Tracing\SpanContext
+        ::make()
+        ->setOp($stat)
+        ->setData($sentryData);
+
+    $result = \Sentry\trace($callable, $spanContext);
 
     $endTime = microtime(true);
 
     if (app('clockwork.support')->isEnabled()) {
         // spaces used so clockwork doesn't run across the whole screen.
-        $description = $stat
-                       .' '.($tag['type'] ?? null)
-                       .' '.($tag['index'] ?? null);
+        $description = implode(' ', [$stat, ...$sentryData]);
 
         $clockworkEvent = clock()->event($description);
         $clockworkEvent->start = $startTime;
         $clockworkEvent->end = $endTime;
     }
 
-    Datadog::microtiming($stat, $endTime - $startTime, 1, $tag);
+    Datadog::microtiming($stat, $endTime - $startTime, 1, $datadogTag);
 
     return $result;
 }
@@ -572,6 +576,9 @@ function log_error($exception, ?array $sentryTags = null): void
 
 function log_error_sentry(Throwable $exception, ?array $tags = null): ?string
 {
+    if ($exception instanceof App\Exceptions\SilencedException) {
+        return null;
+    }
     // Fallback in case error happening before config is initialised
     if (!($GLOBALS['cfg']['sentry']['dsn'] ?? false)) {
         return null;
@@ -1111,9 +1118,9 @@ function route_redirect($path, $target, string $method = 'get')
     return Route::$method($path, '\App\Http\Controllers\RedirectController')->name("redirect:{$target}");
 }
 
-function timeago($date)
+function timeago(\DateTimeInterface|string $date): string
 {
-    $formatted = json_time($date);
+    $formatted = is_string($date) ? $date : json_time($date);
 
     return "<time class='js-timeago' datetime='{$formatted}'>{$formatted}</time>";
 }
@@ -1590,6 +1597,16 @@ function fast_imagesize_cache_put(string $url, ?string $logErrorId = null): ?arr
 }
 
 function imagesize(string $url, ?string $logErrorId = null): ?array
+{
+    return datadog_timing(
+        fn () => imagesize_exec($url, $logErrorId),
+        'imagesize',
+        [],
+        ['url' => $url, 'log_error_id' => $logErrorId],
+    );
+}
+
+function imagesize_exec(string $url, ?string $logErrorId = null): ?array
 {
     try {
         $data = (new GuzzleHttp\Client())->request('GET', $url, [

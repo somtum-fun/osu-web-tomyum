@@ -549,6 +549,7 @@ export default class Header extends React.Component<Props> {
   private renderFooter() {
     const currentUser = core.currentUser;
     const canDownload = currentUser != null && !this.beatmapset.availability.download_disabled;
+    const legacyScoreOnly = core.userPreferences.get('legacy_score_only');
 
     return (
       <div className='beatmapset-header-v2__footer'>
@@ -603,9 +604,9 @@ export default class Header extends React.Component<Props> {
 
               <a
                 className='beatmapset-header-v2__button beatmapset-header-v2__button--wide'
-                href={currentUser.is_supporter ? beatmapDownloadDirect(this.controller.currentBeatmap.id) : route('support-the-game')}
+                href={currentUser.is_supporter || !legacyScoreOnly ? beatmapDownloadDirect(this.controller.currentBeatmap.id) : route('support-the-game')}
               >
-                {trans('beatmapsets.show.details.download.direct')}
+                {trans(`beatmapsets.show.details.download.${legacyScoreOnly ? 'direct' : 'lazer'}`)}
               </a>
             </>
           )}

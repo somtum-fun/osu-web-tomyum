@@ -7,13 +7,12 @@ import UserStatisticsJson, { RankType } from 'interfaces/user-statistics-json';
 import * as moment from 'moment';
 import * as React from 'react';
 import { classWithModifiers, Modifiers, mergeModifiers } from 'utils/css';
-import { formatNumber } from 'utils/html';
+import { formatRank } from 'utils/html';
 import { trans } from 'utils/lang';
 
 interface Props {
   highest?: RankHighestJson | null;
   modifiers?: Modifiers;
-  plainValue?: boolean;
   stats: UserStatisticsJson;
   type: RankType;
 }
@@ -47,7 +46,7 @@ export function globalTier(stats: UserStatisticsJson) {
                 : null;
 }
 
-export default function Rank({ highest, modifiers, plainValue, stats, type }: Props) {
+export default function Rank({ highest, modifiers, stats, type }: Props) {
   const key = `${type}_rank` as const;
   const rank = stats[key];
   const tooltip: string[] = [];
@@ -57,7 +56,7 @@ export default function Rank({ highest, modifiers, plainValue, stats, type }: Pr
     if (variantRank == null) continue;
 
     const name = trans(`beatmaps.variant.${variant.mode}.${variant.variant}`);
-    const value = `#${formatNumber(variantRank)}`;
+    const value = formatRank(variantRank);
 
     tooltip.push(`<div>${name}: ${value}</div>`);
   }
@@ -65,39 +64,32 @@ export default function Rank({ highest, modifiers, plainValue, stats, type }: Pr
   if (highest != null) {
     const text = trans('users.show.rank.highest', {
       date: moment(highest.updated_at).format('ll'),
-      rank: `#${formatNumber(highest.rank)}`,
+      rank: formatRank(highest.rank),
     });
 
     tooltip.push(`<div>${text}</div>`);
   }
 
-  let rankValue: React.ReactNode = rank == null
-    ? '-'
-    : `#${formatNumber(rank)}`;
-
-  if (!plainValue) {
-    const tier = type === 'global' ? globalTier(stats) : null;
-    const tierVar = tier == null ? '' : `var(--level-tier-${tier})`;
-    rankValue = (
-      <div
-        className={classWithModifiers('rank-value', tier ?? 'base')}
-        data-html-title={tooltip.join('')}
-        data-tooltip-position='bottom left'
-        style={{
-          '--colour': tierVar,
-        } as React.CSSProperties}
-        title=''
-      >
-        {rankValue}
-      </div>
-    );
-  }
+  const tier = type === 'global' ? globalTier(stats) : null;
+  const tierVar = tier == null ? '' : `var(--level-tier-${tier})`;
 
   return (
     <ValueDisplay
       label={trans(`users.show.rank.${type}_simple`)}
       modifiers={mergeModifiers('rank', modifiers)}
-      value={rankValue}
+      value={
+        <div
+          className={classWithModifiers('rank-value', tier ?? 'base')}
+          data-html-title={tooltip.join('')}
+          data-tooltip-position='bottom left'
+          style={{
+            '--colour': tierVar,
+          } as React.CSSProperties}
+          title=''
+        >
+          {formatRank(rank)}
+        </div>
+      }
     />
   );
 }

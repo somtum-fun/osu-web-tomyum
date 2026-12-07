@@ -74,7 +74,7 @@ class HomeController extends Controller
         ];
 
         $platform = get_string(request('platform'));
-        if (!array_key_exists($platform, $lazerPlatformNames)) {
+        if ($platform === null || !array_key_exists($platform, $lazerPlatformNames)) {
             $deviceDetector = new DeviceDetector(\Request::header('User-Agent') ?? '');
             $deviceDetector->parse();
             $platform = $deviceDetector->getOs('family') === 'GNU/Linux' ? 'linux_x64' : 'windows_x64';
@@ -521,7 +521,7 @@ class HomeController extends Controller
                 [
                     'type' => 'image_group',
                     'items' => [
-                        'yellow_fellow' => [
+                        'colour_galore' => [
                             'icons' => ['fas fa-fire'],
                         ],
                         'speedy_downloads' => [

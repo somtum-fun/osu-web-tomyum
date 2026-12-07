@@ -68,6 +68,7 @@ class Room extends Model
     const SORTS = [
         'ended' => [
             ['column' => 'ends_at', 'order' => 'DESC', 'type' => 'time'],
+            ['column' => 'pinned', 'order' => 'DESC', 'type' => 'bool'],
             ['column' => 'id', 'order' => 'DESC', 'type' => 'int'],
         ],
         'created' => [
@@ -177,7 +178,7 @@ class Room extends Model
             'user:any',
         ], ['null_missing' => true]);
 
-        $maxLimit ??= 250;
+        $maxLimit ??= 500; // TODO: need to reconsider this. pagination or otherwise.
         $user = $params['user'];
         $seasonId = $params['season_id'];
         $sort = $params['sort'];
@@ -192,7 +193,7 @@ class Room extends Model
             $category = null;
         }
 
-        if (!array_key_exists($typeGroup, static::TYPE_GROUPS)) {
+        if (!array_key_exists($typeGroup ?? '', static::TYPE_GROUPS)) {
             $typeGroup = 'playlists';
         }
 
@@ -446,8 +447,6 @@ class Room extends Model
 
     public function difficultyRange()
     {
-        $extraQuery = true;
-
         if ($this->relationLoaded('playlist')) {
             $playlistItems = $this->playlist;
             $activePlaylistItems = $playlistItems->where('expired', '=', false);
@@ -455,44 +454,41 @@ class Room extends Model
 
             if ($playlistItemsForRange->count() > 0) {
                 $firstItem = $playlistItems[0];
+                $ratingFn = match (true) {
+                    array_key_exists('difficultyrating', $firstItem->attributes) =>
+                        fn ($i) => $i->getRawAttribute('difficultyrating'),
+                    $firstItem->relationLoaded('beatmap') =>
+                        fn ($i) => $i->beatmap->difficultyrating,
+                    default => null,
+                };
 
-                if ($firstItem->relationLoaded('beatmap')) {
-                    $extraQuery = false;
-                    foreach ($playlistItemsForRange as $item) {
-                        $rating = $item->beatmap->difficultyrating;
-                        $max ??= $rating;
-                        $min ??= $rating;
+                if (isset($ratingFn)) {
+                    $ratings = array_map($ratingFn, $playlistItemsForRange->all());
 
-                        if ($max < $rating) {
-                            $max = $rating;
-                        } elseif ($min > $rating) {
-                            $min = $rating;
-                        }
-                    }
+                    return [
+                        'max' => max($ratings) ?? 0,
+                        'min' => min($ratings) ?? 0,
+                    ];
                 }
-            } else {
-                $extraQuery = false;
             }
         }
 
-        if ($extraQuery) {
-            if (!isset($playlistItemsForRange)) {
-                $playlistItems = $this->playlist()->select(['beatmap_id', 'expired'])->get();
-                $activePlaylistItems = $playlistItems->where('expired', '=', false);
-                $playlistItemsForRange = $activePlaylistItems->isNotEmpty() ? $activePlaylistItems : $playlistItems;
-            }
-
-            $range = Beatmap::selectRaw('
-                MIN(difficultyrating) as min_difficulty,
-                MAX(difficultyrating) as max_difficulty
-            ')->whereIn('beatmap_id', $playlistItemsForRange->pluck('beatmap_id'))->first()->getAttributes();
-            $max = $range['max_difficulty'];
-            $min = $range['min_difficulty'];
+        if (!isset($playlistItemsForRange)) {
+            $playlistItems = $this->playlist()->select(['beatmap_id', 'expired'])->get();
+            $activePlaylistItems = $playlistItems->where('expired', '=', false);
+            $playlistItemsForRange = $activePlaylistItems->isNotEmpty() ? $activePlaylistItems : $playlistItems;
         }
+
+        $range = Beatmap
+            ::whereIn('beatmap_id', $playlistItemsForRange->pluck('beatmap_id'))
+            ->withTrashed()
+            ->selectExpression('MAX(difficultyrating)', 'max_difficulty')
+            ->selectExpression('MIN(difficultyrating)', 'min_difficulty')
+            ->first();
 
         return [
-            'max' => $max ?? 0,
-            'min' => $min ?? 0,
+            'max' => $range->attributes['max_difficulty'] ?? 0,
+            'min' => $range->attributes['min_difficulty'] ?? 0,
         ];
     }
 
@@ -581,11 +577,12 @@ class Room extends Model
     public function findAndSetCurrentPlaylistItem(): ?PlaylistItem
     {
         return $this->memoize(__FUNCTION__, function () {
-            if ($this->playlist->count() === 0) {
+            $playlist = $this->playlist->where('beatmap_id', '<>', 0);
+            if ($playlist->count() === 0) {
                 $ret = null;
             } else {
                 if ($this->isRealtime()) {
-                    $groupedItems = $this->playlist->groupBy('expired');
+                    $groupedItems = $playlist->groupBy('expired');
 
                     // the key is casted to int
                     $ret = isset($groupedItems[0])
@@ -608,7 +605,7 @@ class Room extends Model
                                 : $prevItem;
                         });
                 } else {
-                    $ret = $this->playlist[0];
+                    $ret = $playlist[0];
                 }
             }
 

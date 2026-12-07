@@ -11,11 +11,11 @@ use App\Models\Team;
 
 class TeamExtendedTransformer extends TeamTransformer
 {
-    protected array $defaultIncludes = [
+    const array SHOW_INCLUDES = [
         'empty_slots',
         'leader',
         'members',
-        'statistics',
+        'statistics.rank',
     ];
 
     public function transform(Team $team): array
@@ -23,7 +23,7 @@ class TeamExtendedTransformer extends TeamTransformer
         return [
             ...parent::transform($team),
             'cover_url' => $team->header()->url(),
-            'created_at' => json_time($team->created_at),
+            'created_at' => $team->getJsonTime('created_at'),
             'default_ruleset_id' => $team->default_ruleset_id,
             'description' => $team->description,
             'is_open' => $team->is_open,

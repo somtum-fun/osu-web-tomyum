@@ -6,12 +6,14 @@
   gap: 5px;
 
   &--provisional {
-    grid-template-columns: auto 1fr;
+    // allow vertical overflow to still be centered within parent element
+    display: flex;
+    min-height: 0;
     align-items: center;
     gap: 10px;
     padding: 0 5px;
     color: hsl(var(--hsl-c2));
-    font-size: @font-size--title-small;
+    font-size: @font-size--normal;
   }
 
   &__icons {
@@ -36,6 +38,11 @@
         ),
         linear-gradient(to right, hsl(var(--bg-2-hsl), 0), hsl(var(--bg-2-hsl)));
     }
+  }
+
+  &__provisional-icon {
+    flex: none;
+    font-size: 14px; // icon size
   }
 
   &__title {

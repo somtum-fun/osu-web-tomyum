@@ -13,7 +13,7 @@ import { getHighestRankStats, tier } from 'profile-page/matchmaking';
 import * as React from 'react';
 import { classWithModifiers, mergeModifiers } from 'utils/css';
 import { fail } from 'utils/fail';
-import { formatNumber, htmlElementOrNull } from 'utils/html';
+import { formatNumber, formatRank, htmlElementOrNull } from 'utils/html';
 import { trans } from 'utils/lang';
 import { getInt } from 'utils/math';
 import MatchmakingChart from './matchmaking-chart';
@@ -75,9 +75,9 @@ export default class Matchmaking extends React.PureComponent<Props> {
     const stats = this.stats;
 
     const provisional = stats.is_rating_provisional;
-    const [rankValue, tierData] = provisional || stats.rank === -1
-      ? ['-', null]
-      : [`#${formatNumber(stats.rank)}`, tier(stats)];
+    const [displayRank, tierData] = provisional
+      ? [null, null]
+      : [stats.rank, tier(stats)];
     const rankValueStyle = tierData == null
       ? undefined
       : {
@@ -118,7 +118,7 @@ export default class Matchmaking extends React.PureComponent<Props> {
                   className={classWithModifiers('rank-value', tierData?.colour ?? 'base')}
                   style={rankValueStyle}
                 >
-                  {rankValue}
+                  {formatRank(displayRank)}
                 </div>
               }
             />
@@ -163,8 +163,6 @@ export default class Matchmaking extends React.PureComponent<Props> {
         <div className='profile-detail-stats-card__bottom'>
           {this.renderChart()}
         </div>
-        <div className='profile-detail-stats-card__decor-corner' />
-        <div className='profile-detail-stats-card__decor' />
       </div>
     );
   }
@@ -202,9 +200,14 @@ export default class Matchmaking extends React.PureComponent<Props> {
     if (this.stats.is_rating_provisional) {
       return (
         <div className='matchmaking-result matchmaking-result--provisional'>
-          <span className='fas fa-ghost' />
+          <span className='matchmaking-result__provisional-icon'>
+            <span className='fas fa-ghost' />
+          </span>
           <span>
-            {trans('users.show.matchmaking.recent_history_provisional')}
+            {this.stats.plays === 0
+              ? trans('users.show.matchmaking.recent_history_empty')
+              : trans('users.show.matchmaking.recent_history_provisional')
+            }
           </span>
         </div>
       );

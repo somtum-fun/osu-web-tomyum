@@ -53,8 +53,8 @@ class RoomTransformer extends TransformerAbstract
             'status' => $room->status,
             'type' => $room->type,
             'user_id' => $room->user_id,
-            'starts_at' => json_time($room->starts_at),
-            'ends_at' => json_time($room->ends_at),
+            'starts_at' => $room->getJsonTime('starts_at'),
+            'ends_at' => $room->getJsonTime('ends_at'),
             'max_attempts' => $room->max_attempts,
             'max_participants' => $room->max_participants,
             'participant_count' => $room->participant_count,
@@ -108,7 +108,7 @@ class RoomTransformer extends TransformerAbstract
     public function includePlaylist(Room $room)
     {
         return $this->collection(
-            $room->playlist,
+            $room->playlist->where('beatmap_id', '<>', 0),
             new PlaylistItemTransformer()
         );
     }

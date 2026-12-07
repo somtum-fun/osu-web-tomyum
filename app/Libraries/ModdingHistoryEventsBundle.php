@@ -96,7 +96,7 @@ class ModdingHistoryEventsBundle
                 'events' => json_collection(
                     $this->getEvents(),
                     new BeatmapsetEventTransformer(),
-                    ['discussion.starting_post', 'beatmapset.user']
+                    ['discussion.starting_post', 'beatmapset']
                 ),
                 'reviewsConfig' => Review::config(),
                 'users' => json_collection(
@@ -157,14 +157,14 @@ class ModdingHistoryEventsBundle
                         (new UserTransformer())->setMode($this->user->playmode),
                         [
                             ...UserTransformer::PROFILE_HEADER_INCLUDES,
-                            'graveyard_beatmapset_count',
+                            'beatmaps_modded_count',
+                            'beatmapset_status_counts',
                             'guest_beatmapset_count',
+                            'issues_resolved_count',
                             'kudosu',
                             'kudosu.rank',
-                            'loved_beatmapset_count',
+                            'modding_activity_heatmap',
                             'nominated_beatmapset_count',
-                            'pending_beatmapset_count',
-                            'ranked_beatmapset_count',
                         ]
                     );
                 }
@@ -248,7 +248,7 @@ class ModdingHistoryEventsBundle
             // beatmapset has global scopes with deleted_at and active but these are not indexed,
             // which makes whereHas('beatmapset') unusable.
             $events['query'] = $events['query']->with([
-                'beatmapset.user',
+                'beatmapset',
                 'beatmapDiscussion.beatmapset',
                 'beatmapDiscussion.startingPost',
             ]);
