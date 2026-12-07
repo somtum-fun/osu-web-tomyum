@@ -169,15 +169,11 @@ class RankingController extends Controller
         $scores = new LengthAwarePaginator($stats, $maxPages * static::PAGE_SIZE, static::PAGE_SIZE, $page, ['path' => route('rankings', $params)]);
         $countryStats = null;
         // TomYum: the rank change column, as on the vanilla board (pp, whole world, everyone). Relax/Autopilot: from
-        // TomYum's own daily ranks (rows[].rankChange; ••• for all while a server doesn't send it). EZ/FL/TD/DR: from
-        // their daily snapshot (tomyum:variant-ranks).
+        // TomYum's own daily ranks (rows[].rankChange; ••• for all while a server doesn't send it).
         $showRankChange = $params['sort'] === 'performance' && $params['country'] === null && $params['filter'] === 'all';
-        $rankChanges = null;
-        if ($showRankChange) {
-            $rankChanges = $modAcronym !== null
-                ? \App\Libraries\TomYumRankChanges::forVariant(Beatmap::MODES[$params['mode']], $params['variant'], array_column($data['rows'], 'userId'))
-                : array_column(array_map(fn ($row) => [$row['userId'], is_int($row['rankChange'] ?? null) ? $row['rankChange'] : null], $data['rows']), 1, 0);
-        }
+        $rankChanges = $showRankChange
+            ? array_column(array_map(fn ($row) => [$row['userId'], is_int($row['rankChange'] ?? null) ? $row['rankChange'] : null], $data['rows']), 1, 0)
+            : null;
         // The country filter's choices: the countries in this ranking (whose players may have no
         // vanilla stats, which the vanilla list goes by), and the picked one's name.
         $countryOptions = \App\Models\Country::whereIn('acronym', $data['countries'] ?? [])->get();

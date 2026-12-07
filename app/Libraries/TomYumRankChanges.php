@@ -20,16 +20,10 @@ class TomYumRankChanges
 {
     public const DAYS = 30;
 
-    /** @return array<int, ?int> user id => change, for a mania 4K/7K or EZ/FL/TD/DR board (tomyum:variant-ranks). */
+    /** @return array<int, ?int> user id => change, for a mania 4K/7K board (tomyum:variant-ranks). */
     public static function forVariant(int $rulesetId, string $variant, array $userIds): array
     {
         return static::fromHistory('tomyum_variant_rank_history', ['ruleset_id' => $rulesetId, 'variant' => $variant], $userIds);
-    }
-
-    /** @return array<int, ?int> user id => change, for a custom ruleset's pp board (tomyum:custom-ruleset-ranks). */
-    public static function forCustomRuleset(int $rulesetId, string $variant, array $userIds): array
-    {
-        return static::fromHistory('tomyum_custom_ruleset_rank_history', ['ruleset_id' => $rulesetId, 'variant' => $variant], $userIds);
     }
 
     /** User ids in a variant board's order, as the rankings page has it (RankingController, pp). */
@@ -37,17 +31,8 @@ class TomYumRankChanges
     {
         $class = UserStatistics\Model::getClass($mode, $variant);
         $query = $class::query()->where('rank_score', '>', 0)->whereHas('user', fn ($user) => $user->default());
-        if (($inactiveDays = TomYumRankingInactivity::removeDays()) > 0) {
-            $query->where('last_played', '>=', now()->subDays($inactiveDays));
-        }
 
         return $query->orderByDesc('rank_score')->pluck('user_id')->map(fn ($id) => (int) $id)->all();
-    }
-
-    /** User ids in an EZ/FL/TD/DR board's order (pp), as the rankings page has it (TomYumModRankings). */
-    public static function modBoard(string $mode, string $acronym): array
-    {
-        return array_column(TomYumModRankings::ranking($mode, $acronym, 'performance', null, null, 0, PHP_INT_MAX)['rows'], 'userId');
     }
 
     private static function fromHistory(string $table, array $board, array $userIds): array

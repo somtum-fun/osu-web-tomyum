@@ -5,7 +5,6 @@
 
 namespace App\Console\Commands;
 
-use App\Libraries\TomYumModRankings;
 use App\Libraries\TomYumRankChanges;
 use App\Models\Beatmap;
 use Carbon\CarbonImmutable;
@@ -13,14 +12,14 @@ use DB;
 use Illuminate\Console\Command;
 
 /**
- * TomYum: each player's rank today on the boards rank_history doesn't keep (mania 4K/7K, and osu!'s EZ/FL/TD/DR mod
- * boards), as the rankings page orders them, for the rank change column. Stored by ruleset and the rankings' variant.
+ * TomYum: each player's rank today on the variant boards rank_history doesn't keep (mania 4K/7K),
+ * as the rankings page orders them, for the rank change column. Stored by ruleset and the rankings' variant.
  */
 class TomYumVariantRanks extends Command
 {
     protected $signature = 'tomyum:variant-ranks';
 
-    protected $description = "Keeps players' daily rank on the variant and mod boards (mania 4K/7K, EZ/FL/TD/DR).";
+    protected $description = "Keeps players' daily rank on the variant boards (mania 4K/7K).";
 
     public function handle()
     {
@@ -31,11 +30,6 @@ class TomYumVariantRanks extends Command
         foreach (Beatmap::VARIANTS as $mode => $variants) {
             foreach ($variants as $variant) {
                 $boards[] = [$mode, $variant, fn () => TomYumRankChanges::variantBoard($mode, $variant)];
-            }
-        }
-        foreach (TomYumModRankings::VARIANTS as $mode => $variants) {
-            foreach ($variants as $variant => $acronym) {
-                $boards[] = [$mode, $variant, fn () => TomYumRankChanges::modBoard($mode, $acronym)];
             }
         }
 
