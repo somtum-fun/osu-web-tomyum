@@ -96,6 +96,22 @@ class TomYumModeScores
         return $out;
     }
 
+    /**
+     * A player's Relax/Autopilot statistics from TomYum (same shape as UserStatisticsTransformer plus rank_history/rank_highest),
+     * or null when TomYum cannot be reached or returns non-2xx.
+     */
+    public static function statistics(User $user, array $variant, int $timeout = 30): ?array
+    {
+        try {
+            $actor = app()->bound('auth') ? \Auth::user() : null;
+            $response = (new TomYumAdmin($actor))->withTimeout($timeout)->get("/users/{$user->getKey()}/stats/{$variant[1]}");
+
+            return $response->successful() && is_array($json = $response->json()) ? $json : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /** One page of a list (best, recent or firsts): ['items' => website-shaped scores, 'total' => all of them]. */
     public static function page(User $user, array $variant, string $type, int $offset, int $limit, bool $includeFails = false): array
     {

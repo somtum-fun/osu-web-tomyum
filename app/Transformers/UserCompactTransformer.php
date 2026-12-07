@@ -517,11 +517,26 @@ class UserCompactTransformer extends TransformerAbstract
     }
 
     /**
-     * TomYum: the hover card's numbers, in their default ruleset: their statistics with their country
-     * rank, and how many medals they have.
+     * TomYum: the hover card's numbers, in their default ruleset (or default Relax/Autopilot variant):
+     * their statistics with their country rank, and how many medals they have.
      */
     public function includeCardStatistics(User $user)
     {
+        $defaultVariant = \App\Libraries\TomYumModeScores::defaultVariant($user);
+        if ($defaultVariant !== null && ($tomyumMode = \App\Libraries\TomYumModeScores::variant($defaultVariant)) !== null) {
+            $statistics = \App\Libraries\TomYumModeScores::statistics($user, $tomyumMode, 3);
+            if ($statistics !== null) {
+                unset($statistics['rank_history'], $statistics['rank_highest']);
+
+                return $this->primitive([
+                    ...$statistics,
+                    'country_rank' => $statistics['country_rank'] ?? ($statistics['rank']['country'] ?? null),
+                    'medal_count' => $user->userAchievements()->count(),
+                    'ruleset' => $defaultVariant,
+                ]);
+            }
+        }
+
         $stats = $user->statistics($user->playmode);
 
         return $this->primitive([

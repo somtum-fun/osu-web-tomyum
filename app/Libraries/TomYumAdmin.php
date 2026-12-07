@@ -22,8 +22,18 @@ use Illuminate\Support\Facades\Http;
  */
 class TomYumAdmin
 {
+    private int $timeout = 30;
+
     public function __construct(private ?User $actor = null)
     {
+    }
+
+    public function withTimeout(int $seconds): static
+    {
+        $copy = clone $this;
+        $copy->timeout = max(1, $seconds);
+
+        return $copy;
     }
 
     /** The replay data of website score $scoreId from TomYum, or null when it has none / can't be reached. */
@@ -72,7 +82,7 @@ class TomYumAdmin
         $actorId = (string) ($this->actor?->getKey() ?? '');
         $signature = hash_hmac('sha256', "{$method}\n{$pathAndQuery}\n{$actorId}\n{$json}", $secret);
 
-        $request = Http::timeout(30)
+        $request = Http::timeout($this->timeout)
             ->acceptJson()
             ->withHeaders([
                 'X-Actor-Id' => $actorId,
