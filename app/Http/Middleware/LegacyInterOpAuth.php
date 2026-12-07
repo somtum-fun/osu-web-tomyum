@@ -28,7 +28,12 @@ class LegacyInterOpAuth
             return 'missing_signature';
         }
 
-        $expected = hash_hmac('sha1', $fullUrl, $GLOBALS['cfg']['osu']['legacy']['shared_interop_secret']);
+        $secret = $GLOBALS['cfg']['osu']['legacy']['shared_interop_secret'] ?? null;
+        if (!present($secret)) {
+            return 'missing_secret';
+        }
+
+        $expected = hash_hmac('sha1', $fullUrl, $secret);
         if (!hash_equals($expected, $signature)) {
             return 'invalid_signature';
         }

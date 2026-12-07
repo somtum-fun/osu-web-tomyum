@@ -85,7 +85,7 @@ class TomYumInterOpController extends Controller
         $reference = $params['transaction_id'] === null ? 'payments-'.uniqid() : "payments-{$params['transaction_id']}";
 
         DB::transaction(function () use ($target, $days, $donorId, $reference) {
-            $granted = DB::table('osu_user_donations')->where('user_id', $donorId)->where('transaction_id', 'like', "{$reference}%")->exists();
+            $granted = DB::table('osu_user_donations')->where('user_id', $donorId)->where('transaction_id', $reference)->exists();
             if ($granted) {
                 return;
             }

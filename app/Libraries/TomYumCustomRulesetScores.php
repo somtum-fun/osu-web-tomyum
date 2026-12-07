@@ -38,8 +38,14 @@ class TomYumCustomRulesetScores
         }
 
         $viewer = auth()->user();
+        $country = null;
+        if ($type === 'country') {
+            if ($viewer === null || empty($viewer->country_acronym)) {
+                return ['scores' => []];
+            }
+            $country = $viewer->country_acronym;
+        }
         $userIds = match ($type) {
-            'country' => $viewer === null ? [] : User::default()->where('country_acronym', $viewer->country_acronym)->pluck('user_id')->all(),
             'friend' => $viewer === null ? [] : [...$viewer->friends()->pluck('zebra_id'), $viewer->getKey()],
             'team' => $viewer?->team?->members()->pluck('user_id')->all() ?? [],
             default => null,
@@ -48,7 +54,7 @@ class TomYumCustomRulesetScores
             return ['scores' => []];
         }
 
-        $best = static::bestPerUser($beatmap->getKey(), $ruleset->id, $userIds, $mods);
+        $best = static::bestPerUser($beatmap->getKey(), $ruleset->id, $userIds, $mods, $country);
         $top = array_slice($best, 0, static::BOARD_SIZE);
         $scores = Score::with(['beatmap', 'user.country', 'user.team'])->whereIn('id', array_column($top, 'id'))->get()->keyBy('id');
         $transformer = new ScoreTransformer(false);
@@ -118,10 +124,14 @@ class TomYumCustomRulesetScores
      * Each player's best play of the map in the ruleset (by score, the earlier play on a tie), best first:
      * [['id', 'user_id', 'total_score'], ...].
      */
-    private static function bestPerUser(int $beatmapId, int $rulesetId, ?array $userIds, array $mods): array
+    private static function bestPerUser(int $beatmapId, int $rulesetId, ?array $userIds, array $mods, ?string $country = null): array
     {
         $bindings = [$beatmapId, $rulesetId];
         $filter = '';
+        if ($country !== null) {
+            $filter .= ' AND u.country_acronym = ?';
+            $bindings[] = $country;
+        }
         if ($userIds !== null) {
             $userIds = array_values(array_unique(array_map('intval', $userIds)));
             $filter .= ' AND s.user_id IN ('.implode(',', array_fill(0, count($userIds), '?')).')';

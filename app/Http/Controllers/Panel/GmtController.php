@@ -107,8 +107,9 @@ class GmtController extends Controller
         $this->staffLog('report.'.$action, $report->user_id, $summary);
 
         $back = Request::input('back');
+        $safeBack = is_string($back) && str_starts_with($back, '/') && !str_starts_with($back, '//') && !str_starts_with($back, '/\\');
 
-        return redirect(is_string($back) && str_starts_with($back, '/') ? $back : route('panel.gmt.index'));
+        return redirect($safeBack ? $back : route('panel.gmt.index'));
     }
 
     public function show(string $user)
