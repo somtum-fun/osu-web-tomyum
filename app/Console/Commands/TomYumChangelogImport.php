@@ -50,6 +50,11 @@ class TomYumChangelogImport extends Command
     /** Subjects that aren't changes anyone sees. */
     private const SKIP = '/^(merge|tests?\b|ci\b|moderation tests|misses\.sh)/i';
 
+    /**
+     * Generic maintenance titles collapse into one "Maintenance" line per version.
+     */
+    private const VAGUE = '/^(maintenance|fixes|panel tweaks|tweaks)$/i';
+
     /** Files that say nothing about which part changed. */
     private const NEUTRAL = '#^(tests/|src/TomYum\.Persistence/Migrations/|src/TomYum\.Server/Program\.cs$|Directory\.Build|global\.json|\.)#';
 
@@ -119,6 +124,13 @@ class TomYumChangelogImport extends Command
 
             foreach ($this->place($source, $commit) as [$stream, $category]) {
                 [$prefix, $title] = static::split($commit['subject']);
+                if (preg_match(static::VAGUE, $title) === 1) {
+                    // One "Maintenance" line per version, no details.
+                    if ($this->openVersionHas($stream, 'Maintenance', $commit['at'])) {
+                        continue;
+                    }
+                    [$prefix, $title, $commit['body']] = [$prefix, 'Maintenance', ''];
+                }
                 $versions[$this->add($repository, $stream, $prefix ?? $category, $title, $commit)] = true;
                 $added++;
             }
@@ -174,6 +186,19 @@ class TomYumChangelogImport extends Command
         }
     }
 
+    /** Whether the version a change at $at would go into already lists a change titled $title. */
+    private function openVersionHas(string $stream, string $title, CarbonImmutable $at): bool
+    {
+        $day = $at->format('Y').'.'.$at->format('n').$at->format('d');
+        $build = Build::where('stream_id', static::STREAMS[$stream][0])->where('version', 'like', "{$day}.%")->whereNotNull('hash')->orderByDesc('build_id')->first();
+        if ($build === null || DB::table('build_changelog_entry')->where('build_id', $build->getKey())->count() >= static::PER_BUILD) {
+            return false;
+        }
+
+        return ChangelogEntry::whereIn('id', DB::table('build_changelog_entry')->where('build_id', $build->getKey())->select('changelog_entry_id'))
+            ->where('title', $title)->exists();
+    }
+
     private function skipped(string $hash): bool
     {
         foreach ((array) $this->option('skip') as $start) {
@@ -225,22 +250,22 @@ class TomYumChangelogImport extends Command
         $category = static::area($code, static::SERVER_AREAS) ?? 'General';
         $subject = $commit['subject'];
         $streams = [];
-        if (preg_match('/\blazer\b/i', $subject) === 1) {
-            $streams[] = 'lazer';
-        }
+        // TomYum: the lazer stream is the client's own releases (written for each one); the server's lazer work goes
+        // to Server, filed under "lazer".
+        $lazer = preg_match('/\blazer\b/i', $subject) === 1;
         if (preg_match('/\b(stable|bancho|in-game|tournament|irc)\b/i', $subject) === 1) {
             $streams[] = 'stable40';
         }
         if (count($streams) === 0) {
             $streams[] = match (true) {
+                $lazer || $category === 'lazer' => 'server',
                 preg_match('/\bdiscord\b/i', $subject) === 1 || $category === 'Discord bot' => 'discord',
-                $category === 'lazer' => 'lazer',
                 static::any($code, '#/Bancho/|TomYum\.Bancho/|/Irc/|WebEndpoints|Screenshot|Osz2|/web/#') => 'stable40',
                 default => 'server',
             };
         }
-        if ($category === 'lazer') {
-            $category = 'General';
+        if ($lazer || $category === 'lazer') {
+            $category = 'lazer';
         }
 
         return array_map(fn ($stream) => [$stream, $category], $streams);
