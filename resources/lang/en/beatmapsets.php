@@ -188,7 +188,7 @@ return [
         ],
 
         'ai_warning' => [
-            'details' => 'This beatmap is marked as AI-generated. AI-generated beatmaps cannot be Ranked or Loved on somtum.fun — the highest status they can receive is Approved, at NAT/BN discretion. Read our :policy_link for details.',
+            'details' => 'This beatmap is marked as AI-generated. AI-generated beatmaps cannot be Ranked or Loved on this server — the highest status they can receive is Approved, at NAT/BN discretion. Read our :policy_link for details.',
             'policy_link' => 'AI policy',
             'title' => 'AI-Generated Beatmap',
 
