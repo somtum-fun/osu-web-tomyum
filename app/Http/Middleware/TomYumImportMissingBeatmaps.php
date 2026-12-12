@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Jobs\TomYumImportBeatmapJob;
 use App\Libraries\TomYumAdmin;
 use App\Libraries\TomYumBeatmapSync;
 use App\Models\Beatmap;
@@ -30,14 +31,26 @@ class TomYumImportMissingBeatmaps
     private const UNKNOWN_TTL = 3600;
 
     /** At most this many imports per request (a batch lookup can list many maps). */
-    private const MAX_IMPORTS = 10;
+    private const MAX_IMPORTS = 25;
 
     /**
      * At most this many imports per client IP per hour: lazer asks about every set a player looks at in
      * song select. TomYum looks maps up on a mirror first and keeps its osu! API use under osu!'s limit
      * for the whole server; this just stops one player from taking all of it.
      */
-    private const IMPORTS_PER_HOUR = 120;
+    private const IMPORTS_PER_HOUR = 600;
+
+    /** Seconds a request that needs the map (a score token, a room's playlist) waits for an import before going on without it. */
+    private const IMPORT_WAIT = 6;
+
+    /**
+     * Seconds an import may take when nothing waits for it: a lookup (song select, a leaderboard, a set's info) answers
+     * at once and the import runs after the response, so browsing never stalls on it; the next lookup finds the map.
+     */
+    private const BACKGROUND_IMPORT_TIMEOUT = 30;
+
+    /** Seconds a map being imported isn't asked for again (lazer repeats its lookup before the first is done). */
+    private const IN_FLIGHT_TTL = 60;
 
     /** Visitors who aren't signed in: only by opening a beatmap's or a set's page, and fewer an hour. */
     private const ANONYMOUS_IMPORTS_PER_HOUR = 30;
@@ -60,6 +73,17 @@ class TomYumImportMissingBeatmaps
         }
 
         return $next($request);
+    }
+
+    /**
+     * A request about one map a player opened (a set's info, a beatmap, its scores, its page): it waits for the import
+     * (IMPORT_WAIT), so the first open shows the map instead of "couldn't be found". Bulk lookups don't wait.
+     */
+    private static function isSingleMapRequest(Request $request): bool
+    {
+        $path = preg_replace('#^api/v2/#', '', trim($request->path(), '/'));
+
+        return preg_match('#^(beatmapsets|beatmaps|b|s)/[0-9]+(/scores)?$#', $path) === 1;
     }
 
     /** A beatmap's or a set's page on the website (not the API). */
@@ -133,15 +157,29 @@ class TomYumImportMissingBeatmaps
             return false;
         }
 
-        $ip = request()->ip() ?? 'unknown';
+        $limiter = static::limiterKey();
         $limit = auth()->check() ? static::IMPORTS_PER_HOUR : static::ANONYMOUS_IMPORTS_PER_HOUR;
-        if (RateLimiter::tooManyAttempts("tomyum-import:{$ip}", $limit)) {
+        if (RateLimiter::tooManyAttempts($limiter, $limit)) {
             return false;
         }
-        RateLimiter::hit("tomyum-import:{$ip}", 3600);
+        RateLimiter::hit($limiter, 3600);
         TomYumBeatmapSync::sync($setId, auth()->user(), request()->bearerToken() !== null ? 'lazer' : 'website');
 
         return true;
+    }
+
+    /**
+     * The hourly import budget this request counts against. Lazer's background library check (beatmaps/lookup and the
+     * batch beatmaps?ids[] call, thousands after an update) has its own budget, so it can't use up the one for a map a
+     * player is actually looking at (its scores, its page), which would then show "Couldn't fetch scores!".
+     */
+    private static function limiterKey(): string
+    {
+        $ip = request()->ip() ?? 'unknown';
+        $path = preg_replace('#^api/v2/#', '', trim(request()->path(), '/'));
+        $bulk = $path === 'beatmaps/lookup' || $path === 'beatmaps' || $path === 'beatmapsets/lookup';
+
+        return ($bulk ? 'tomyum-import-bulk:' : 'tomyum-import:').$ip;
     }
 
     private function import(string $type, string $value, callable $send): void
@@ -151,18 +189,56 @@ class TomYumImportMissingBeatmaps
             return;
         }
 
-        $ip = request()->ip() ?? 'unknown';
+        $limiter = static::limiterKey();
         $limit = auth()->check() ? static::IMPORTS_PER_HOUR : static::ANONYMOUS_IMPORTS_PER_HOUR;
-        if (RateLimiter::tooManyAttempts("tomyum-import:{$ip}", $limit)) {
+        if (RateLimiter::tooManyAttempts($limiter, $limit)) {
             return;
         }
-        RateLimiter::hit("tomyum-import:{$ip}", 3600);
+
+        // One import of a map at a time: a lookup of a map still being imported doesn't start another.
+        $inFlight = "tomyum:importing-beatmap:{$type}:{$value}";
+        if (!Cache::add($inFlight, true, static::IN_FLIGHT_TTL)) {
+            return;
+        }
+
+        RateLimiter::hit($limiter, 3600);
 
         // The import log shows who asked, and from which client.
         $via = ['via' => request()->bearerToken() !== null ? 'lazer' : 'website'];
-        $response = $send(new TomYumAdmin(auth()->user()), $via);
-        if ($response->status() === 404) {
-            Cache::put($key, true, static::UNKNOWN_TTL);
+        $user = auth()->user();
+        $run = function (int $timeout) use ($send, $via, $user, $key, $inFlight): void {
+            try {
+                $response = $send((new TomYumAdmin($user))->withTimeout($timeout), $via);
+            } catch (\App\Exceptions\InvariantException) {
+                return;
+            } catch (\Throwable $e) {
+                log_error($e);
+
+                return;
+            }
+            Cache::forget($inFlight);
+            if ($response->status() === 404) {
+                Cache::put($key, true, static::UNKNOWN_TTL);
+            }
+        };
+
+        if (request()->isMethod('GET') && !static::isSingleMapRequest(request())) {
+            // A bulk lookup (song select, the library check): answer now and queue the import on the job worker
+            // so slow/rate-limited beatmap mirrors never tie up FrankenPHP HTTP workers in terminating().
+            dispatch(new TomYumImportBeatmapJob(
+                $type,
+                $value,
+                $user?->getKey(),
+                $via['via'],
+                static::BACKGROUND_IMPORT_TIMEOUT,
+                static::UNKNOWN_TTL,
+            ));
+
+            return;
         }
+
+        // Something that needs the map now (one map a player opened, a score token, a room's playlist): a few seconds, then the request goes on
+        // without it (lazer gives up after ten); the game server finishes the import anyway. Meanwhile it isn't asked for again.
+        $run(static::IMPORT_WAIT);
     }
 }
