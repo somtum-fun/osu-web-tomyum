@@ -18,7 +18,24 @@ import { displayMods, hasMenu } from 'utils/score-helper';
 
 interface Props {
   first_score_rank: number;
+  ruleset?: string | null;
   scores: ScoreJsonForTopPlays[];
+  variant?: string | null;
+}
+
+function beatmapHref(score: ScoreJsonForTopPlays, ruleset?: string | null, variant?: string | null): string {
+  const setId = score.beatmapset?.id;
+  if (setId == null) {
+    return route('beatmaps.show', { beatmap: score.beatmap_id });
+  }
+
+  const mode = ruleset || score.beatmap?.mode || 'osu';
+  const normalizedVariant = variant === 'relax' ? 'rx' : variant === 'autopilot' ? 'ap' : variant;
+  const query = normalizedVariant === 'rx' || normalizedVariant === 'ap'
+    ? `?variant=${encodeURIComponent(normalizedVariant)}`
+    : '';
+
+  return `${route('beatmapsets.show', { beatmapset: setId })}${query}#${encodeURIComponent(mode)}/${score.beatmap_id}`;
 }
 
 export default function RankingScores(props: Props) {
@@ -87,7 +104,7 @@ export default function RankingScores(props: Props) {
               </div>
             </div>
             <div className='ranking-page-grid-item__col ranking-page-grid-item__col--beatmap'>
-              <a className='u-ellipsis-overflow u-hover' href={route('beatmaps.show', { beatmap: score.beatmap_id })}>
+              <a className='u-ellipsis-overflow u-hover' href={beatmapHref(score, props.ruleset, props.variant)}>
                 {`${getTitle(score.beatmapset)} [${score.beatmap.version}]`}
               </a>
             </div>
