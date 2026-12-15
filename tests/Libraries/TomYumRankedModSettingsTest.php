@@ -47,6 +47,12 @@ class TomYumRankedModSettingsTest extends TestCase
             // Mods with no ranked-relevant settings, or none for this ruleset.
             'HD on taiko' => [1, 'HD', ['anything' => true], true],
             'NF' => [0, 'NF', [], true],
+            // Relax perfect_timing is unranked across osu!, taiko, catch.
+            'RX default' => [0, 'RX', [], true],
+            'RX perfect_timing false' => [0, 'RX', ['perfect_timing' => false], true],
+            'RX perfect_timing true (osu)' => [0, 'RX', ['perfect_timing' => true], false],
+            'RX perfect_timing true (taiko)' => [1, 'RX', ['perfect_timing' => true], false],
+            'RX perfect_timing true (catch)' => [2, 'RX', ['perfect_timing' => true], false],
             // Not a number where one belongs: unranked.
             'DT text speed' => [0, 'DT', ['speed_change' => 'fast'], false],
         ];
@@ -64,5 +70,58 @@ class TomYumRankedModSettingsTest extends TestCase
         $mod = (object) ['acronym' => 'DT', 'settings' => (object) ['speed_change' => 1.2]];
 
         $this->assertFalse(TomYumRankedModSettings::keepsRanked(0, $mod));
+    }
+
+    public function testHasUnrankedRelaxSettings(): void
+    {
+        $this->assertFalse(TomYumRankedModSettings::hasUnrankedRelaxSettings([['acronym' => 'RX']]));
+        $this->assertFalse(TomYumRankedModSettings::hasUnrankedRelaxSettings([['acronym' => 'RX', 'settings' => ['perfect_timing' => false]]]));
+        $this->assertTrue(TomYumRankedModSettings::hasUnrankedRelaxSettings([['acronym' => 'RX', 'settings' => ['perfect_timing' => true]]]));
+        $this->assertTrue(TomYumRankedModSettings::hasUnrankedRelaxSettings([
+            (object) ['acronym' => 'HD', 'settings' => (object) []],
+            (object) ['acronym' => 'RX', 'settings' => (object) ['perfect_timing' => true]],
+        ]));
+        $this->assertTrue(TomYumRankedModSettings::hasUnrankedRelaxSettings([['acronym' => 'rx', 'settings' => ['perfect_timing' => 'true']]]));
+        $this->assertFalse(\App\Libraries\TomYumCustomRulesets::modsRanked([['acronym' => 'RX', 'settings' => ['perfect_timing' => true]]]));
+        $this->assertFalse(\App\Models\Solo\Score::allModsRanked(15, [['acronym' => 'RX', 'settings' => ['perfect_timing' => true]]]));
+    }
+
+    public function testCustomRulesetHashExtractionAndFilterSettings(): void
+    {
+        require_once __DIR__.'/../../app/helpers.php';
+        $previous = \Illuminate\Container\Container::getInstance();
+        \Illuminate\Container\Container::setInstance(new \Illuminate\Foundation\Application(realpath(__DIR__.'/../..')));
+        try {
+            $mods = new \App\Singletons\Mods();
+
+            // Standard rulesets 0, 1, 2 accept RX perfect_timing in filterSettings.
+            foreach ([0, 1, 2] as $rulesetId) {
+                $parsed = $mods->parseInputArray($rulesetId, [['acronym' => 'RX', 'settings' => ['perfect_timing' => true]]]);
+                $this->assertSame(true, $parsed[0]->settings->perfect_timing);
+            }
+
+            // Custom ruleset (>= 10) filterSettings cleans scalar settings without throwing unknown setting.
+            $filtered = $mods->filterSettings(15, 'DA', [
+                'circle_size' => 4.2,
+                'flag' => true,
+                'note' => str_repeat('x', 150),
+                'nested' => ['ignored'],
+                str_repeat('k', 65) => 1,
+            ]);
+            $this->assertSame(4.2, $filtered->circle_size);
+            $this->assertSame(true, $filtered->flag);
+            $this->assertSame(100, strlen($filtered->note));
+            $this->assertObjectNotHasProperty('nested', $filtered);
+
+            // hashFromCustomRulesets extracts assembly SHA-256 case-insensitively.
+            $custom = 'osu.Game.Rulesets.Sentakki:aaaa,osu.Game.Rulesets.FPSosu:243fc01d5a81e1d32ebe26478a12a7454d91085ee0d1d9275d09e6d37c6be92a';
+            $this->assertSame(
+                '243fc01d5a81e1d32ebe26478a12a7454d91085ee0d1d9275d09e6d37c6be92a',
+                \App\Libraries\TomYumCustomRulesets::hashFromCustomRulesets('osu.Game.Rulesets.FPSosu', $custom),
+            );
+            $this->assertNull(\App\Libraries\TomYumCustomRulesets::hashFromCustomRulesets('osu.Game.Rulesets.Tau', $custom));
+        } finally {
+            \Illuminate\Container\Container::setInstance($previous);
+        }
     }
 }

@@ -80,6 +80,30 @@ class TomYumCustomRulesets
     }
 
     /**
+     * Extracts a custom ruleset's SHA-256 from a `custom_rulesets` parameter ("AssemblyName:sha256,..."),
+     * or null when the assembly isn't listed there.
+     */
+    public static function hashFromCustomRulesets(?string $assembly, mixed $customRulesets): ?string
+    {
+        if (!is_string($assembly) || trim($assembly) === '' || !is_string($customRulesets) || trim($customRulesets) === '') {
+            return null;
+        }
+        $wanted = preg_replace('/\.dll$/i', '', trim($assembly));
+        foreach (explode(',', $customRulesets) as $entry) {
+            $parts = explode(':', trim($entry), 2);
+            if (count($parts) !== 2) {
+                continue;
+            }
+            $name = preg_replace('/\.dll$/i', '', trim($parts[0]));
+            if (strcasecmp($name, $wanted) === 0) {
+                return trim($parts[1]);
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Refuses a score token for a custom ruleset that isn't turned on, or whose DLL isn't the pinned one (by the SHA-256
      * TumThai sends as ruleset_hash): the game shows why under "Score will not be submitted".
      */
@@ -129,9 +153,12 @@ class TomYumCustomRulesets
         return $out;
     }
 
-    /** Whether a custom ruleset's play with these mods counts on the leaderboards (no automation mods). */
+    /** Whether a custom ruleset's play with these mods counts on the leaderboards (no automation mods or unranked RX settings). */
     public static function modsRanked(array $mods): bool
     {
+        if (TomYumRankedModSettings::hasUnrankedRelaxSettings($mods)) {
+            return false;
+        }
         foreach ($mods as $mod) {
             $acronym = is_array($mod) ? ($mod['acronym'] ?? null) : (is_object($mod) ? ($mod->acronym ?? null) : $mod);
             if (is_string($acronym) && in_array(strtoupper($acronym), static::UNRANKED_MODS, true)) {
@@ -158,6 +185,40 @@ class TomYumCustomRulesets
             'sha256' => $ruleset->sha256,
             'size' => $ruleset->size,
         ];
+    }
+
+    /**
+     * A ruleset's mods ([{acronym, name, type}], the ones a player can pick), read by TomYum from its pinned DLL; kept
+     * for good by the DLL's hash (a pinned release never changes). Null when TomYum can't say.
+     */
+    public static function mods(TomYumCustomRuleset $ruleset): ?array
+    {
+        if ($ruleset->sha256 === null || $ruleset->download_url === null) {
+            return null;
+        }
+        $key = "tomyum:ruleset-mods:{$ruleset->sha256}";
+        $mods = Cache::get($key);
+        if (is_array($mods)) {
+            return $mods;
+        }
+
+        try {
+            $response = (new TomYumAdmin())->withTimeout(30)->get('/custom-rulesets/mods', ['url' => $ruleset->download_url, 'sha256' => $ruleset->sha256]);
+        } catch (\Throwable) {
+            return null;
+        }
+        if (!$response->successful() || !is_array($response->json())) {
+            return null;
+        }
+        $mods = array_values(array_filter(array_map(
+            fn ($mod) => is_array($mod) && is_string($mod['acronym'] ?? null)
+                ? ['acronym' => $mod['acronym'], 'name' => (string) ($mod['name'] ?? $mod['acronym']), 'type' => (string) ($mod['type'] ?? '')]
+                : null,
+            $response->json(),
+        )));
+        Cache::forever($key, $mods);
+
+        return $mods;
     }
 
     /**

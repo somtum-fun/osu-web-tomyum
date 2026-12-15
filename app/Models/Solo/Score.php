@@ -128,7 +128,7 @@ class Score extends Model implements Traits\ReportableInterface
      */
     public static function allModsRanked(int $rulesetId, array $mods): bool
     {
-        if (static::hasRelaxMod($mods)) {
+        if (static::hasRelaxMod($mods) || \App\Libraries\TomYumRankedModSettings::hasUnrankedRelaxSettings($mods)) {
             return false;
         }
         // TomYum: a custom ruleset has no ranked mods list; its automation mods are never ranked.

@@ -29,6 +29,7 @@ class TomYumRankedModSettings
             'HD' => ['only_fade_approach_circles' => ['bool', false]],
             'HT' => ['speed_change' => ['double', 0.75, 0.5, 0.99, 0.01]],
             'NC' => ['speed_change' => ['double', 1.5, 1.01, 2.0, 0.01]],
+            'RX' => ['perfect_timing' => ['bool', false]],
         ],
         1 => [
             'DC' => ['speed_change' => ['double', 0.75, 0.5, 0.99, 0.01]],
@@ -36,6 +37,7 @@ class TomYumRankedModSettings
             'FL' => ['combo_based_size' => ['bool', true], 'size_multiplier' => ['float', 1.0, 0.5, 1.5, 0.1]],
             'HT' => ['speed_change' => ['double', 0.75, 0.5, 0.99, 0.01]],
             'NC' => ['speed_change' => ['double', 1.5, 1.01, 2.0, 0.01]],
+            'RX' => ['perfect_timing' => ['bool', false]],
         ],
         2 => [
             'DC' => ['speed_change' => ['double', 0.75, 0.5, 0.99, 0.01]],
@@ -44,6 +46,7 @@ class TomYumRankedModSettings
             'FL' => ['combo_based_size' => ['bool', true], 'size_multiplier' => ['float', 1.0, 0.5, 1.5, 0.1]],
             'HT' => ['speed_change' => ['double', 0.75, 0.5, 0.99, 0.01]],
             'NC' => ['speed_change' => ['double', 1.5, 1.01, 2.0, 0.01]],
+            'RX' => ['perfect_timing' => ['bool', false]],
         ],
         3 => [
             'DC' => ['speed_change' => ['double', 0.75, 0.5, 0.99, 0.01]],
@@ -54,6 +57,27 @@ class TomYumRankedModSettings
             'NC' => ['speed_change' => ['double', 1.5, 1.01, 2.0, 0.01]],
         ],
     ];
+
+    /** Whether any Relax mod in $mods enables a non-default unranked setting (e.g. perfect_timing). */
+    public static function hasUnrankedRelaxSettings(array $mods): bool
+    {
+        foreach ($mods as $mod) {
+            $acronym = is_array($mod) ? ($mod['acronym'] ?? null) : (is_object($mod) ? ($mod->acronym ?? null) : null);
+            if (!is_string($acronym) || strtoupper($acronym) !== 'RX') {
+                continue;
+            }
+            $settings = is_array($mod) ? ($mod['settings'] ?? null) : (is_object($mod) ? ($mod->settings ?? null) : null);
+            if (!is_array($settings) && !is_object($settings)) {
+                continue;
+            }
+            $perfectTiming = ((array) $settings)['perfect_timing'] ?? null;
+            if ($perfectTiming === true || $perfectTiming === 1 || $perfectTiming === '1' || (is_string($perfectTiming) && strcasecmp($perfectTiming, 'true') === 0)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /** Whether a mod osu! ranks (osu_ranked) stays ranked with the settings it was played with. */
     public static function keepsRanked(int $rulesetId, array|object $mod): bool

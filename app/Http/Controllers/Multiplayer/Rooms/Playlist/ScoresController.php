@@ -185,6 +185,20 @@ class ScoresController extends BaseController
             abort(403, 'bot accounts can\'t submit scores');
         }
         $request = \Request::instance();
+        // TomYum: a custom ruleset's play submits only when enabled and on the DLL staff pinned.
+        $playRulesetId = (int) ($playlistItem->freestyle ? $request->input('ruleset_id', $playlistItem->ruleset_id) : $playlistItem->ruleset_id);
+        if (\App\Libraries\TomYumCustomRulesets::isCustomId($playRulesetId)) {
+            $customRuleset = \App\Libraries\TomYumCustomRulesets::find($playRulesetId);
+            if ($customRuleset === null) {
+                abort(422, 'This ruleset isn\'t ranked on this server.');
+            }
+            if ($request->filled('ruleset_hash')) {
+                \App\Libraries\TomYumCustomRulesets::refuseUnpinned($playRulesetId, $request->input('ruleset_hash'));
+            } elseif ($request->filled('custom_rulesets') && is_string($customRuleset->assembly) && $customRuleset->assembly !== '') {
+                $extractedHash = \App\Libraries\TomYumCustomRulesets::hashFromCustomRulesets($customRuleset->assembly, $request->input('custom_rulesets'));
+                \App\Libraries\TomYumCustomRulesets::refuseUnpinned($playRulesetId, $extractedHash);
+            }
+        }
 
         $scoreToken = $room->startPlay($user, $playlistItem, [
             ...$request->all(),
