@@ -1,5 +1,9 @@
 # osu-web for TomYum
 
+> [!NOTE]
+> **Contributing to `osu.somtum.fun`?** Use **[`somtum-fun/osu-web`](https://github.com/somtum-fun/osu-web)** and target the `master` branch (`prod` tracks live production).
+> This repository (`osu-web-tomyum`) is the standalone web frontend built for self-hosting with **[`somtum-fun/TomYum-OSS`](https://github.com/somtum-fun/TomYum-OSS)**.
+
 This is [ppy/osu-web](https://github.com/ppy/osu-web), with ppy's history, plus the changes that make it
 the website of a [TomYum](https://github.com/somtum-fun/TomYum-OSS) server: accounts shared with the game
 server, staff panels (BN, GMT, admin), branding, downloads, legal pages and store checkout through
