@@ -207,6 +207,7 @@ class TomYumModeScores
             'limit' => 50,
             'viewerId' => $viewer?->getKey(),
             'mods' => $mods === [] ? null : app('mods')->idsToBitset(array_diff($mods, ['NM'])),
+            'modAcronyms' => $mods === [] ? null : implode(',', $mods),
             'sort' => 'pp',
             'stableOnly' => $stableOnly ? 'true' : null,
         ];

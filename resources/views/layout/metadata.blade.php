@@ -9,6 +9,22 @@
     $opengraph = Request::instance()->attributes->get('opengraph');
 
     $opengraph['description'] ??= $pageDescription ?? null;
+
+    // TomYum: every indexable GET page gets a canonical URL (preventing "Duplicate without user-selected canonical"
+    // in Google Search Console on rankings, beatmaps, scores, etc.). Preserve ?variant=rx|ap on rankings.
+    $effectiveCanonicalUrl = $canonicalUrl ?? null;
+    $isErrorPage = isset($exception) || http_response_code() >= 400;
+    if ($effectiveCanonicalUrl === null && !$isErrorPage && Request::isMethod('GET')) {
+        $effectiveCanonicalUrl = Request::url();
+        $variant = Request::query('variant');
+        if (is_string($variant) && in_array($variant, ['rx', 'ap'], true) && Request::is('rankings/*')) {
+            $effectiveCanonicalUrl .= '?variant='.$variant;
+        }
+    }
+    $isThinQueryPage = Request::isMethod('GET') && (
+        (is_numeric(Request::query('page')) && (int) Request::query('page') > 1)
+        || Request::has('cursor_string')
+    );
 @endphp
 {{-- TomYum: this server's favicons and logo (Admin panel > Branding). --}}
 <link rel="apple-touch-icon" sizes="180x180" href="{{ $appUrl }}{{ App\Libraries\TomYumBranding::favicon('apple-touch-icon.png') }}">
@@ -34,8 +50,8 @@
 <meta property="og:site_name" content="{{ App\Libraries\TomYumBranding::name() }}">
 <meta property="og:type" content="website">
 
-@if (isset($canonicalUrl))
-    <meta property="og:url" content="{{ $canonicalUrl }}">
+@if ($effectiveCanonicalUrl !== null)
+    <meta property="og:url" content="{{ $effectiveCanonicalUrl }}">
 @endif
 
 @foreach ($opengraph as $key => $value)
@@ -50,9 +66,11 @@
     @endif
 @endforeach
 
-{{-- TomYum: osu.ppy.sh's own beatmaps are its pages: kept out of search results here. --}}
-@if (($noindex ?? false) || App\Libraries\TomYumSeo::mirrorsOsu())
+{{-- TomYum: osu.ppy.sh's own beatmaps and development servers are kept out of search results. --}}
+@if (($noindex ?? false) || App\Libraries\TomYumSeo::mirrorsOsu() || App\Libraries\TomYumSiteSettings::developmentBannerEnabled())
     <meta name="robots" content="noindex">
+@elseif ($isThinQueryPage)
+    <meta name="robots" content="noindex, follow">
 @endif
 
 <meta name="csrf-param" content="_token">
@@ -119,8 +137,29 @@
     <link rel="alternate" type="application/atom+xml" title="{{ $atom['title'] }}" href="{{ $atom['url'] }}">
 @endif
 
-@if (isset($canonicalUrl))
-    <link rel="canonical" href="{{ $canonicalUrl }}">
+@if ($effectiveCanonicalUrl !== null)
+    <link rel="canonical" href="{{ $effectiveCanonicalUrl }}">
+@endif
+
+@if (Request::is('/') && !$isErrorPage)
+    @php
+        $seoLogo = App\Libraries\TomYumBranding::logo()['image_2x'];
+        $seoLogoUrl = str_starts_with($seoLogo, '/') ? $appUrl.$seoLogo : $seoLogo;
+        $seoJsonLd = [
+            '@context' => 'https://schema.org',
+            '@type' => 'WebSite',
+            'name' => App\Libraries\TomYumBranding::name(),
+            'url' => rtrim($appUrl, '/').'/',
+            'description' => $opengraph['description'] ?? App\Libraries\TomYumBranding::text('description'),
+            'publisher' => [
+                '@type' => 'Organization',
+                'name' => App\Libraries\TomYumBranding::name(),
+                'url' => rtrim($appUrl, '/').'/',
+                'logo' => $seoLogoUrl,
+            ],
+        ];
+    @endphp
+    <script type="application/ld+json">{!! json_encode($seoJsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
 @endif
 
 @if (isset($translatedPages))
