@@ -26,11 +26,11 @@ class ProxyMediaController extends Controller
 
         $url = presence(get_string(\Request::input('url')));
 
-        if (!isset($url)) {
+        if (!isset($url) || !preg_match('#^https?://#i', $url)) {
             return response('Missing url parameter', 422);
         }
 
-        if (empty($GLOBALS['cfg']['camo']['key'])) {
+        if (empty($GLOBALS['cfg']['osu']['camo']['key'])) {
             return response('Not found', 404);
         }
 

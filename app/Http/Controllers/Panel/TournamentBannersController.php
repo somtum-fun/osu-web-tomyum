@@ -350,14 +350,14 @@ class TournamentBannersController extends Controller
     /** An image link's two sizes (the given one, and its @2x or normal one): [[normal, retina], null] or [null, the problem]. */
     private function download(string $link): array
     {
-        if (!preg_match('#^https?://#i', $link)) {
-            return [null, 'not a web address.'];
+        if (($problem = \App\Libraries\TomYumPublicUrl::problemWith($link, allowHttp: true)) !== null) {
+            return [null, $problem];
         }
         $normalUrl = preg_replace('/@2x(\.jpg)(\?.*)?$/i', '$1$2', $link);
         $retinaUrl = preg_replace('/(\.jpg)(\?.*)?$/i', '@2x$1$2', $normalUrl);
         $fetch = function (string $url): ?string {
             try {
-                $response = \Http::timeout(20)->get($url);
+                $response = \App\Libraries\TomYumPublicUrl::get($url, 20, allowHttp: true);
             } catch (\Throwable) {
                 return null;
             }

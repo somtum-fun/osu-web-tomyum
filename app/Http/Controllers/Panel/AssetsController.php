@@ -77,7 +77,20 @@ class AssetsController extends Controller
     public function import()
     {
         $folder = $this->folder((string) Request::input('folder'));
-        [$copied, $problems] = $this->assets()->import((string) Request::input('links'));
+        $rawLinks = (string) Request::input('links');
+        $allowedRoots = $this->roots();
+        foreach (preg_split('/\r\n|\r|\n/', $rawLinks) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            $path = ltrim((string) (parse_url($line, PHP_URL_PATH) ?? $line), '/');
+            $root = TomYumAssets::rootOf($path);
+            if ($root === null || !isset($allowedRoots[$root])) {
+                return $this->back($folder, 'error', 'You do not have permission to import into that asset folder.');
+            }
+        }
+        [$copied, $problems] = $this->assets()->import($rawLinks);
         $message = count($copied) === 0 ? '' : 'Copied '.implode(', ', array_map('basename', $copied)).'.';
         if (count($problems) > 0) {
             $message = trim($message.' Not copied: '.implode(' ', $problems));

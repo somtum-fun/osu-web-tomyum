@@ -424,6 +424,20 @@ Route::group(['middleware' => ['web']], function () {
     Route::get('p/register', 'UsersController@create')->name('users.create.legacy');
     Route::get('register', 'UsersController@create')->name('users.create.short');
 
+    // TomYum: fallback redirects for legacy osu!stable builds that hit osu.<domain> with classic /p/* or /index.php URLs.
+    $legacyRedirect = function (string $path) {
+        $host = (string) (parse_url((string) config('app.url'), PHP_URL_HOST) ?? request()->getHost());
+        $oldHost = str_starts_with($host, 'osu.') ? 'old.'.substr($host, 4) : 'old.'.$host;
+        $qs = request()->getQueryString();
+        $scheme = request()->isSecure() ? 'https' : 'http';
+
+        return redirect()->away("{$scheme}://{$oldHost}{$path}".($qs !== null && $qs !== '' ? "?{$qs}" : ''));
+    };
+    Route::get('index.php', fn () => $legacyRedirect('/index.php'));
+    foreach (['beatmaplist', 'playerranking', 'beatmap', 'song', 'profile', 'player', 'chart', 'download', 'changelog', 'forgot', 'forgot-email', 'faq'] as $legacyPage) {
+        Route::get("p/{$legacyPage}", fn () => $legacyRedirect("/p/{$legacyPage}"));
+    }
+
     Route::resource('comments', 'CommentsController', ['except' => ['create', 'edit']]);
     Route::post('comments/{comment}/pin', 'CommentsController@pinStore')->name('comments.pin');
     Route::delete('comments/{comment}/pin', 'CommentsController@pinDestroy');

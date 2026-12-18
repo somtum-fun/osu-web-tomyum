@@ -45,23 +45,25 @@ class TomYumInterOpController extends Controller
         abort_unless(in_array($params['provider'], [Order::PROVIDER_STRIPE], true), 422, 'unknown provider');
         abort_unless(present($params['transaction_id']), 422, 'transaction_id is required');
 
-        $order = Order::findOrFail($params['order_id']);
-        if ($order->isPaidOrDelivered()) {
-            return ['status' => 'already_paid'];
-        }
-        abort_unless($order->isPendingPaymentCapture() || $order->status === Order::STATUS_INCART, 422, "order is {$order->status}");
-        abort_unless(compare_currency((float) $params['amount_thb'], (float) $order->getTotal()) === 0, 422, 'amount does not match the order total');
+        return DB::transaction(function () use ($params) {
+            $order = Order::whereKey($params['order_id'])->lockForUpdate()->firstOrFail();
+            if ($order->isPaidOrDelivered()) {
+                return ['status' => 'already_paid'];
+            }
+            abort_unless($order->isPendingPaymentCapture() || $order->status === Order::STATUS_INCART, 422, "order is {$order->status}");
+            abort_unless(compare_currency((float) $params['amount_thb'], (float) $order->getTotal()) === 0, 422, 'amount does not match the order total');
 
-        $order->provider = $params['provider'];
-        $payment = new Payment([
-            'country_code' => $params['country_code'],
-            'paid_at' => Carbon::now(),
-            'provider' => $params['provider'],
-            'transaction_id' => $params['transaction_id'],
-        ]);
-        (new PaymentCompleted($order, $payment))->handle();
+            $order->provider = $params['provider'];
+            $payment = new Payment([
+                'country_code' => $params['country_code'],
+                'paid_at' => Carbon::now(),
+                'provider' => $params['provider'],
+                'transaction_id' => $params['transaction_id'],
+            ]);
+            (new PaymentCompleted($order, $payment))->handle();
 
-        return ['status' => 'paid'];
+            return ['status' => 'paid'];
+        });
     }
 
     /**
@@ -85,6 +87,7 @@ class TomYumInterOpController extends Controller
         $reference = $params['transaction_id'] === null ? 'payments-'.uniqid() : "payments-{$params['transaction_id']}";
 
         DB::transaction(function () use ($target, $days, $donorId, $reference) {
+            $lockedTarget = User::whereKey($target->getKey())->lockForUpdate()->firstOrFail();
             $granted = DB::table('osu_user_donations')->where('user_id', $donorId)->where('transaction_id', $reference)->exists();
             if ($granted) {
                 return;
@@ -96,17 +99,17 @@ class TomYumInterOpController extends Controller
                 DB::table('osu_user_donations')->insert([
                     'user_id' => $donorId,
                     'transaction_id' => $part === 0 ? $reference : "{$reference}-{$part}",
-                    'target_user_id' => $target->getKey(),
+                    'target_user_id' => $lockedTarget->getKey(),
                     'length' => min(120, $left),
                     'amount' => 0,
                     'cancel' => 0,
                 ]);
             }
-            $expiry = $target->osu_subscriptionexpiry !== null && $target->osu_subscriptionexpiry->isFuture()
-                ? $target->osu_subscriptionexpiry
+            $expiry = $lockedTarget->osu_subscriptionexpiry !== null && $lockedTarget->osu_subscriptionexpiry->isFuture()
+                ? $lockedTarget->osu_subscriptionexpiry
                 : Carbon::now();
-            $target->update(['osu_subscriber' => true, 'osu_subscriptionexpiry' => $expiry->copy()->addSeconds((int) round($days * 86400))]);
-            $target->refreshSupportLength();
+            $lockedTarget->update(['osu_subscriber' => true, 'osu_subscriptionexpiry' => $expiry->copy()->addSeconds((int) round($days * 86400))]);
+            $lockedTarget->refreshSupportLength();
         });
 
         return ['donor_end' => $target->fresh()->osu_subscriptionexpiry->getTimestamp()];
