@@ -28,6 +28,7 @@ import { apiShowMore } from 'utils/offset-paginator';
 import { SwitchError } from 'utils/switch-never';
 import getPage, { PageSectionJson, PageSectionWithoutCountJson } from './extra-page';
 import { ProfilePageSection, ProfilePageUserJson } from './extra-page-props';
+import { registerCustomMods, registerCustomRuleset } from 'utils/score-helper';
 
 const sectionToUrlType = {
   favouriteBeatmapsets: 'favourite',
@@ -71,6 +72,11 @@ export function validPage(page: unknown) {
 interface InitialData {
   achievements: AchievementJson[];
   current_mode: Ruleset;
+  // TomYum: the custom lazer ruleset this profile is for (its slug, name and icon), its board (vanilla, relax,
+  // autopilot), and every enabled one (the mode bar's "…" menu).
+  tomyum_custom_ruleset?: CustomRulesetJson | null;
+  tomyum_custom_rulesets?: CustomRulesetJson[];
+  tomyum_custom_variant?: string | null;
   // TomYum: the Relax/Autopilot variant shown (osurx, osuap, taikorx, fruitsrx), if any.
   tomyum_variant?: string | null;
   score_processing_notice_url: string | null;
@@ -97,10 +103,28 @@ interface State {
   user: ProfilePageUserJson;
 }
 
+// TomYum: a custom lazer ruleset (TomYumCustomRulesets::toApi, or its slug, name and icon).
+export interface CustomRulesetJson {
+  icon: string | null;
+  id?: number;
+  mods?: { acronym: string; name: string; type: string }[] | null;
+  name: string;
+  ranking?: 'pp' | 'score';
+  slug: string;
+  variants?: ('autopilot' | 'relax' | 'vanilla')[];
+}
+
 export default class Controller {
   readonly achievements: Map<number, AchievementJson>;
   readonly currentMode: Ruleset;
+  readonly customRuleset: CustomRulesetJson | null;
+  readonly customRulesets: CustomRulesetJson[];
+  readonly customVariant: string;
   readonly variant: string | null;
+
+  get showsPp() {
+    return this.customRuleset?.ranking !== 'score';
+  }
   @observable currentPage: Page = 'main';
   readonly debouncedSetDisplayCoverUrl = debounce((url: string | null) => this.setDisplayCoverUrl(url), 300);
   @observable displayCoverUrl: string | null;
@@ -166,6 +190,15 @@ export default class Controller {
     }
     this.currentMode = initialData.current_mode;
     this.variant = initialData.tomyum_variant ?? null;
+    this.customRuleset = initialData.tomyum_custom_ruleset ?? null;
+    this.customRulesets = initialData.tomyum_custom_rulesets ?? [];
+    for (const ruleset of this.customRulesets) {
+      registerCustomMods(ruleset.mods ?? []);
+      if (ruleset.id != null) {
+        registerCustomRuleset(ruleset.id, ruleset.slug);
+      }
+    }
+    this.customVariant = initialData.tomyum_custom_variant ?? 'vanilla';
     this.scoreProcessingNoticeUrl = initialData.score_processing_notice_url;
     this.displayCoverUrl = this.state.user.cover.url;
     this.selectedHue = this.state.user.profile_hue;
@@ -249,17 +282,22 @@ export default class Controller {
   apiSetDefaultGameMode() {
     this.xhr.setDefaultGameMode?.abort();
 
+    const customDefault = this.customRuleset == null
+      ? null
+      : (this.customVariant === 'vanilla' ? this.customRuleset.slug : `${this.customRuleset.slug}:${this.customVariant}`);
+    const playmode = customDefault ?? this.variant ?? this.currentMode;
+
     const xhr = $.ajax(route('account.options'), {
       data: {
         user: {
-          // TomYum: the Relax/Autopilot mode shown, if any (saved as its ruleset plus the variant).
-          playmode: this.variant ?? this.currentMode,
+          // TomYum: the Relax/Autopilot variant or custom ruleset shown, if any.
+          playmode,
         },
       },
       method: 'PUT',
     }).done(action(() => {
-      this.state.user.playmode = this.currentMode;
-      this.state.user.tomyum_default_variant = this.variant;
+      this.state.user.playmode = customDefault == null ? this.currentMode : 'osu';
+      this.state.user.tomyum_default_variant = customDefault ?? this.variant;
       this.saveState();
     })) as JQuery.jqXHR<CurrentUserJson>;
 
@@ -285,13 +323,10 @@ export default class Controller {
     const xhr = $.ajax(route('account.options'), {
       data: {
         user_profile_customization: {
-          tomyum_favorite_modes: next,
+          tomyum_favorite_modes: next.length === 0 ? '' : next,
         },
       },
       method: 'PUT',
-      // jQuery would otherwise send an empty array as nothing at all, which Laravel then can't
-      // tell apart from "no update". A real empty value needs to clear the saved favourites.
-      traditional: false,
     }).fail(action(() => {
       this.state.user.tomyum_favorite_modes = current;
     })) as JQuery.jqXHR<CurrentUserJson>;
@@ -458,7 +493,13 @@ export default class Controller {
           this.xhr[section] = apiShowMore(
             json,
             'users.scores',
-            { ...baseParams, mode: this.currentMode, type, ...(this.variant == null ? {} : { variant: this.variant }) },
+            {
+              ...baseParams,
+              mode: this.currentMode,
+              type,
+              ...(this.variant == null ? {} : { variant: this.variant }),
+              ...this.customParams,
+            },
           );
         }
 
@@ -480,9 +521,19 @@ export default class Controller {
     this.saveState();
   }
 
+  private get customParams(): Record<string, string> {
+    if (this.customRuleset == null) {
+      return {};
+    }
+
+    return this.customVariant === 'vanilla'
+      ? { custom_ruleset: this.customRuleset.slug }
+      : { custom_ruleset: this.customRuleset.slug, variant: this.customVariant };
+  }
+
   @action
   get<T extends keyof LazyPages>(page: T) {
-    const xhr = getPage<LazyPages[T]>(this.state.user, page, this.currentMode, this.variant)
+    const xhr = getPage<LazyPages[T]>(this.state.user, page, this.currentMode, this.variant, this.customParams)
       .done((json) => runInAction(() => {
         this.state.lazy[page] = json;
       }));

@@ -60,7 +60,7 @@ interface ScoreJsonAttributesSolo {
   preserve: boolean;
   processed: boolean;
   ranked: boolean;
-  type: 'solo_score';
+  type: 'solo_score' | 'tomyum_score';
 }
 
 interface ScoreJsonAttributesMultiplayer extends ScoreJsonAttributesSolo {
@@ -70,6 +70,8 @@ interface ScoreJsonAttributesMultiplayer extends ScoreJsonAttributesSolo {
 }
 
 type ScoreJsonAttributes = {
+  // TomYum: a play in a custom ruleset staff rank by score: no pp shown.
+  tomyum_hides_pp?: boolean;
   accuracy: number;
   beatmap_id: number;
   best_id: number | null;

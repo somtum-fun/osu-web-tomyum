@@ -28,6 +28,9 @@ class GithubUser extends Model
     /** TomYum: a name for a changelog change credited to someone without an account (not saved). */
     public ?string $tomyumName = null;
 
+    /** TomYum: optional external profile URL for a credited non-local author (e.g. osu.ppy.sh). */
+    public ?string $tomyumUrl = null;
+
     /**
      * Check if the app is capable of authenticating users via the GitHub API.
      */
@@ -68,9 +71,11 @@ class GithubUser extends Model
 
     public function githubUrl(): ?string
     {
-        return $this->username !== null
-            ? "https://github.com/{$this->username}"
-            : null;
+        if ($this->username !== null) {
+            return "https://github.com/{$this->username}";
+        }
+
+        return $this->tomyumUrl;
     }
 
     public function getAttribute($key)

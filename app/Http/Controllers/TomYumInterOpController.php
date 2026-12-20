@@ -29,7 +29,7 @@ class TomYumInterOpController extends Controller
     }
 
     /**
-     * A store order payments-service took payment for (Stripe): paid and fulfilled like any
+     * A store order payments-service took payment for (TrueMoney, Stripe, TON): paid and fulfilled like any
      * osu!store order (PaymentCompleted: the supporter tags, gift notifications, the receipt mail). Told
      * twice (a retried webhook), it only answers; an amount that isn't the order's total is refused.
      */
@@ -42,7 +42,7 @@ class TomYumInterOpController extends Controller
             'provider',
             'transaction_id',
         ], ['null_missing' => true]);
-        abort_unless(in_array($params['provider'], [Order::PROVIDER_STRIPE, Order::PROVIDER_TON], true), 422, 'unknown provider');
+        abort_unless(in_array($params['provider'], [Order::PROVIDER_STRIPE, Order::PROVIDER_TRUEMONEY, Order::PROVIDER_TON], true), 422, 'unknown provider');
         abort_unless(present($params['transaction_id']), 422, 'transaction_id is required');
 
         return DB::transaction(function () use ($params) {
@@ -128,21 +128,92 @@ class TomYumInterOpController extends Controller
         $params = request()->all();
         $sender = User::findOrFail(get_int($params['sender_id'] ?? null));
         $target = isset($params['target_id']) ? User::find(get_int($params['target_id'])) : null;
-        if (isset($params['target_id']) && ($target === null || $target->is($sender))) {
-            abort(422, 'target user not found');
+        $channels = [];
+        $result = static::gameMessage($params, $sender, $target, $channels);
+
+        return isset($result['error'])
+            ? response()->json(['error' => $result['error']], $result['status'])
+            : ['message_id' => $result['message_id']];
+    }
+
+    /**
+     * Several in-game messages in one request (`messages`: [{sender_id, channel?, target_id?, message, is_action?}]),
+     * posted in order. Each entry gets `{message_id}` or `{error, status}` in `results`.
+     */
+    public function chatMessages()
+    {
+        $messages = request()->input('messages');
+        abort_unless(is_array($messages), 422, 'messages must be an array');
+
+        $ids = [];
+        foreach ($messages as $params) {
+            if (is_array($params)) {
+                $ids[] = get_int($params['sender_id'] ?? null);
+                $ids[] = get_int($params['target_id'] ?? null);
+            }
+        }
+        $users = User::whereIn('user_id', array_unique(array_filter($ids)))->get()->keyBy('user_id');
+
+        $results = [];
+        $channels = []; // each channel looked up once per batch
+        foreach ($messages as $params) {
+            if (!is_array($params)) {
+                $results[] = ['error' => 'entry must be an object', 'status' => 422];
+                continue;
+            }
+            $sender = $users[get_int($params['sender_id'] ?? null)] ?? null;
+            if ($sender === null) {
+                $results[] = ['error' => 'sender not found', 'status' => 404];
+                continue;
+            }
+            $target = isset($params['target_id']) ? ($users[get_int($params['target_id'])] ?? null) : null;
+            $results[] = static::gameMessage($params, $sender, $target, $channels);
         }
 
-        $message = TomYumChatBridge::fromGame(
-            $sender,
-            get_string($params['channel'] ?? null),
-            $target,
-            (string) ($params['message'] ?? ''),
-            get_bool($params['is_action'] ?? null) ?? false,
-        );
+        return ['results' => $results];
+    }
 
-        return $message === null
-            ? response()->json(['error' => 'no such public channel'], 404)
-            : ['message_id' => $message->getKey()];
+    /**
+     * Posts one in-game message (the work of {@see chatMessage} and {@see chatMessages}).
+     *
+     * @return array{message_id: int}|array{error: string, status: int}
+     */
+    private static function gameMessage(array $params, User $sender, ?User $target, array &$channels): array
+    {
+        $content = $params['message'] ?? '';
+        if (!is_string($content) && !is_numeric($content)) {
+            return ['error' => 'message must be text', 'status' => 422];
+        }
+        $channelName = get_string($params['channel'] ?? null);
+        if (isset($params['target_id'])) {
+            if ($target === null || $target->is($sender)) {
+                return ['error' => 'target user not found', 'status' => 422];
+            }
+        } elseif ($channelName === null) {
+            return ['error' => 'channel or target_id required', 'status' => 422];
+        }
+
+        try {
+            $channel = null;
+            if ($target === null) {
+                $channel = $channels[$channelName] ??= TomYumChatBridge::publicChannel($channelName) ?? false;
+                if ($channel === false) {
+                    return ['error' => 'no such public channel', 'status' => 404];
+                }
+            }
+            $message = TomYumChatBridge::fromGame($sender, $channelName, $target, (string) $content,
+                get_bool($params['is_action'] ?? null) ?? false, $channel);
+
+            return $message === null
+                ? ['error' => 'no such public channel', 'status' => 404]
+                : ['message_id' => $message->getKey()];
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            return ['error' => $e->getMessage() ?: 'refused', 'status' => $e->getStatusCode()];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['error' => 'failed', 'status' => 500];
+        }
     }
 
     /**

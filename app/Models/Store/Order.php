@@ -63,6 +63,7 @@ class Order extends Model
     const PROVIDER_XSOLLA = 'xsolla';
     // TomYum: paid through payments-service.
     const PROVIDER_STRIPE = 'stripe';
+    const PROVIDER_TRUEMONEY = 'truemoney';
     const PROVIDER_TON = 'ton';
 
     const STATUS_CANCELLED = 'cancelled';

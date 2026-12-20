@@ -28,7 +28,7 @@
             'url' => route('follows.index', ['subtype' => App\Models\Follow::DEFAULT_SUBTYPE]),
         ],
         [
-            'active' => $currentActive === 'account_controller.edit',
+            'active' => $currentActive === 'account_controller.edit' || ($activeOverride ?? null) === 'account.edit',
             'title' => osu_trans('accounts.edit.title_compact'),
             'url' => route('account.edit'),
         ],

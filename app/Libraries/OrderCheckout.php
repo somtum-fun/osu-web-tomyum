@@ -39,8 +39,10 @@ class OrderCheckout
         }
 
         if ($this->order->getTotal() > 0) {
-            // TomYum: cards (Stripe) and direct TON / USDT (TON) crypto through payments-service.
-            return [Order::PROVIDER_STRIPE, Order::PROVIDER_TON];
+            // TomYum: TrueMoney, cards (Stripe), and direct TON / USDT (TON) crypto through payments-service.
+            $configured = $GLOBALS['cfg']['tomyum']['payments']['providers'] ?? [];
+
+            return $configured !== [] ? $configured : [Order::PROVIDER_TRUEMONEY, Order::PROVIDER_STRIPE, Order::PROVIDER_TON];
         }
 
         return [Order::PROVIDER_FREE];

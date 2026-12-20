@@ -65,6 +65,12 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping(30)
             ->onOneServer();
 
+        // TomYum: custom lazer rulesets' daily ranks (and Pla-ra pp), for their rank change column and profile charts.
+        $schedule->command('tomyum:custom-ruleset-ranks')
+            ->hourly()
+            ->withoutOverlapping(30)
+            ->onOneServer();
+
         // TomYum: tournaments whose registration closed: who no longer qualifies is marked for staff.
         $schedule->command('tomyum:tournaments-recheck')
             ->everyTenMinutes()

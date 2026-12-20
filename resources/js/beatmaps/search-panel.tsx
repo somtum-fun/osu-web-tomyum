@@ -34,15 +34,28 @@ interface FilterProps {
   multiselect?: boolean;
   name: FilterKey;
   options: FilterOption[];
+  primary?: boolean;
+  twoColumn?: boolean;
   variant?: 'grade' | 'pill';
 }
 
-const Filter = observer(({ column = false, multiselect = false, name, options, grid = false, variant }: FilterProps) => {
+const Filter = observer(({
+  column = false,
+  grid = false,
+  multiselect = false,
+  name,
+  options,
+  primary = false,
+  twoColumn = false,
+  variant,
+}: FilterProps) => {
   const title = grid || column ? trans(`beatmaps.listing.search.filters.${name}`) : undefined;
 
   return (
     <SearchFilter
-      modifiers={column ? ['column', variant ?? null] : grid ? 'grid' : null}
+      modifiers={column
+        ? ['column', variant ?? null, primary ? 'primary' : null, twoColumn ? 'two-col' : null]
+        : grid ? 'grid' : null}
       multiselect={multiselect}
       name={name}
       options={options}
@@ -121,6 +134,14 @@ export class SearchPanel extends React.Component<Props> {
     }
   };
 
+  private readonly onResetFilters = () => {
+    this.controller.resetFilters();
+  };
+
+  private readonly onToggleAdvanced = () => {
+    this.controller.toggleExpanded();
+  };
+
   private renderBreadcrumbs() {
     if (!this.controller.advancedSearch) return null;
 
@@ -196,7 +217,9 @@ export class SearchPanel extends React.Component<Props> {
 
   private renderUser() {
     const filters = this.props.availableFilters;
-    const cssClasses = classWithModifiers('beatmapsets-search', { expanded: this.controller.isExpanded });
+    const expanded = this.controller.isExpanded;
+    const activeAdvancedCount = this.controller.activeAdvancedFilterCount;
+    const cssClasses = classWithModifiers('beatmapsets-search', { expanded });
 
     return (
       <div ref={this.props.innerRef} className={cssClasses}>
@@ -224,6 +247,7 @@ export class SearchPanel extends React.Component<Props> {
             className={classWithModifiers('beatmapsets-search__icon', { active: this.tagPopupMenuState.active, button: true })}
             onClick={this.tagPopupMenuState.toggle}
             title={trans('beatmaps.listing.search.tag_picker.tooltip')}
+            type='button'
           >
             <i className='fas fa-tag' />
           </button>
@@ -234,33 +258,66 @@ export class SearchPanel extends React.Component<Props> {
             <i className='fas fa-question-circle' />
           </a>
         </div>
-        {/* TomYum: the filters as columns, as in osu!'s search design proposal */}
-        <div className='beatmapsets-search__columns'>
+
+        {/* Frequently used filters in prominent, balanced columns */}
+        <div className='beatmapsets-search__columns beatmapsets-search__columns--primary'>
           <div className='beatmapsets-search__column'>
-            <Filter column name='mode' options={filters.modes} />
-          </div>
-          <div className='beatmapsets-search__column beatmapsets-search__column--wide'>
-            <Filter column multiselect name='general' options={filters.general} />
-            <Filter column multiselect name='rank' options={filters.ranks} variant='grade' />
+            <Filter column name='mode' options={filters.modes} primary />
           </div>
           <div className='beatmapsets-search__column'>
-            <Filter column name='status' options={filters.statuses} variant='pill' />
+            <Filter column name='status' options={filters.statuses} primary twoColumn variant='pill' />
           </div>
           <div className='beatmapsets-search__column'>
-            <Filter column name='language' options={filters.languages} />
-          </div>
-          <div className='beatmapsets-search__column'>
-            <Filter column name='genre' options={filters.genres} />
-          </div>
-          <div className='beatmapsets-search__column'>
-            <Filter column multiselect name='extra' options={filters.extras} />
-          </div>
-          <div className='beatmapsets-search__column'>
-            <Filter column name='played' options={filters.played} />
-            <Filter column name='nsfw' options={filters.nsfw} />
-            <Filter column name='ai' options={filters.ai} />
+            <Filter column multiselect name='general' options={filters.general} primary />
           </div>
         </div>
+
+        {/* Collapsible advanced filters toggle and active filter reset */}
+        <div className='beatmapsets-search__advanced-bar'>
+          <button
+            aria-expanded={expanded}
+            className={classWithModifiers('beatmapsets-search__advanced-toggle', { active: expanded || activeAdvancedCount > 0 })}
+            onClick={this.onToggleAdvanced}
+            type='button'
+          >
+            <span className={`beatmapsets-search__advanced-chevron fas fa-chevron-${expanded ? 'up' : 'down'}`} />
+            <span>{trans('beatmaps.listing.search.options')}</span>
+            {activeAdvancedCount > 0 && (
+              <span className='beatmapsets-search__advanced-count'>{activeAdvancedCount}</span>
+            )}
+          </button>
+
+          {this.controller.hasActiveFilters && (
+            <button
+              className='beatmapsets-search__reset'
+              onClick={this.onResetFilters}
+              type='button'
+            >
+              <span className='fas fa-undo' />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
+
+        {expanded && (
+          <div className='beatmapsets-search__columns beatmapsets-search__columns--advanced'>
+            <div className='beatmapsets-search__column'>
+              <Filter column name='genre' options={filters.genres} twoColumn />
+            </div>
+            <div className='beatmapsets-search__column'>
+              <Filter column name='language' options={filters.languages} twoColumn />
+            </div>
+            <div className='beatmapsets-search__column'>
+              <Filter column multiselect name='rank' options={filters.ranks} variant='grade' />
+              <Filter column multiselect name='extra' options={filters.extras} />
+            </div>
+            <div className='beatmapsets-search__column'>
+              <Filter column name='played' options={filters.played} />
+              <Filter column name='nsfw' options={filters.nsfw} />
+              <Filter column name='ai' options={filters.ai} />
+            </div>
+          </div>
+        )}
       </div>
     );
   }

@@ -7,15 +7,16 @@ import BeatmapExtendedJson from 'interfaces/beatmap-extended-json';
 import { action, makeObservable, observable } from 'mobx';
 import { observer } from 'mobx-react';
 import * as React from 'react';
+import { getDiffColour } from 'utils/beatmap-helper';
 import { classWithModifiers } from 'utils/css';
 import BeatmapSelection from './beatmap-selection';
 
 // What the picker shows and changes: the beatmap page's controller, or the discussion page's state.
 export interface PickerState {
+  beatmapUrl(beatmap: BeatmapExtendedJson): string;
   readonly currentBeatmap: BeatmapExtendedJson;
   readonly currentBeatmaps: readonly BeatmapExtendedJson[];
   hoveredBeatmap: BeatmapExtendedJson | null;
-  beatmapUrl(beatmap: BeatmapExtendedJson): string;
   setCurrentBeatmap(beatmap: BeatmapExtendedJson): void;
 }
 
@@ -25,10 +26,8 @@ interface Props {
   renderMappers: (beatmap: BeatmapExtendedJson) => React.ReactNode;
 }
 
-// TomYum: the design proposal's difficulty picker: the four dots open the list of every difficulty
-// (the whole page dims, the list pops up over the title, just right of the dots: ruleset, stars,
-// name, mapper), then each difficulty's icon (hovering one shows it on the page, the selected one
-// is marked).
+const maxStarChipCount = 12;
+
 @observer
 export default class BeatmapPicker extends React.Component<Props> {
   private readonly buttonRef = React.createRef<HTMLButtonElement>();
@@ -53,34 +52,67 @@ export default class BeatmapPicker extends React.Component<Props> {
   }
 
   render() {
+    const beatmaps = this.props.controller.currentBeatmaps;
+    if (beatmaps.length <= 1) {
+      return null;
+    }
+
+    const showStarRating = beatmaps.length <= maxStarChipCount;
+
     return (
       <div className='beatmapset-beatmap-picker'>
         <button
           ref={this.buttonRef}
-          className='beatmapset-beatmap-picker__list-button'
+          aria-expanded={this.listOpen}
+          aria-haspopup='listbox'
+          className={classWithModifiers('beatmapset-beatmap-picker__list-button', { open: this.listOpen })}
           onClick={this.handleToggle}
           title='All difficulties'
           type='button'
         >
-          <span className='beatmapset-beatmap-picker__list-dots' />
+          <span className='fas fa-list-ul' />
+          <span className='beatmapset-beatmap-picker__list-count'>{beatmaps.length}</span>
+          <span className={`beatmapset-beatmap-picker__list-caret fas fa-caret-${this.listOpen ? 'up' : 'down'}`} />
         </button>
 
-        {this.props.controller.currentBeatmaps.map((beatmap) => (
-          <BeatmapSelection
-            key={beatmap.id}
-            beatmap={beatmap}
-            controller={this.props.controller}
-          />
-        ))}
+        <div className='beatmapset-beatmap-picker__items'>
+          {beatmaps.map((beatmap) => (
+            <BeatmapSelection
+              key={beatmap.id}
+              beatmap={beatmap}
+              controller={this.props.controller}
+              showStarRating={showStarRating}
+            />
+          ))}
+        </div>
 
         {this.listOpen && this.renderList()}
       </div>
     );
   }
 
+  private findBeatmapById(id: string | undefined) {
+    if (id == null) return null;
+    const numericId = Number(id);
+    return this.props.controller.currentBeatmaps.find((b) => b.id === numericId) ?? null;
+  }
+
   @action
   private readonly handleClose = () => {
     this.listOpen = false;
+    this.props.controller.hoveredBeatmap = null;
+  };
+
+  @action
+  private readonly handleItemMouseEnter = (e: React.MouseEvent<HTMLElement>) => {
+    const beatmap = this.findBeatmapById(e.currentTarget.dataset.beatmapId);
+    if (beatmap != null) {
+      this.props.controller.hoveredBeatmap = beatmap;
+    }
+  };
+
+  @action
+  private readonly handleItemMouseLeave = () => {
     this.props.controller.hoveredBeatmap = null;
   };
 
@@ -90,17 +122,35 @@ export default class BeatmapPicker extends React.Component<Props> {
     }
   };
 
-  // Where the design has it: its left edge 29px right of the dots, its top 118px above them (over
-  // the title), kept below the site's header and inside the window.
+  private readonly handleMappersClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+  };
+
+  @action
+  private readonly handleSelectItem = (e: React.MouseEvent<HTMLElement>) => {
+    e.preventDefault();
+    const beatmap = this.findBeatmapById(e.currentTarget.dataset.beatmapId);
+    if (beatmap != null) {
+      this.props.controller.setCurrentBeatmap(beatmap);
+    }
+    this.handleClose();
+  };
+
   @action
   private readonly handleToggle = () => {
     const button = this.buttonRef.current;
     if (button != null) {
       const rect = button.getBoundingClientRect();
-      const width = Math.min(550, window.innerWidth - 40);
+      const width = Math.min(460, window.innerWidth - 32);
+      const estimatedHeight = Math.min(window.innerHeight * 0.6, this.props.controller.currentBeatmaps.length * 34 + 12);
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const top = spaceBelow >= Math.min(200, estimatedHeight)
+        ? rect.bottom + 6 + window.scrollY
+        : Math.max(70, rect.top - estimatedHeight - 6) + window.scrollY;
+
       this.listPosition = {
-        left: Math.max(20, Math.min(rect.left + 29, window.innerWidth - width - 20)) + window.scrollX,
-        top: Math.max(70, rect.top - 118) + window.scrollY,
+        left: Math.max(16, Math.min(rect.left, window.innerWidth - width - 16)) + window.scrollX,
+        top,
       };
     }
     this.listOpen = !this.listOpen;
@@ -112,35 +162,47 @@ export default class BeatmapPicker extends React.Component<Props> {
     return (
       <Portal>
         <div className='beatmapset-beatmap-picker__dim' onClick={this.handleClose} />
-        <div className='beatmapset-beatmap-picker__list' style={{ left: this.listPosition.left, top: this.listPosition.top }}>
-          {controller.currentBeatmaps.map((beatmap) => (
-            <a
-              key={beatmap.id}
-              className={classWithModifiers('beatmapset-beatmap-picker__list-item', {
-                active: beatmap.id === controller.currentBeatmap.id,
-              })}
-              href={controller.beatmapUrl(beatmap)}
-              onClick={action((e: React.MouseEvent) => {
-                e.preventDefault();
-                controller.setCurrentBeatmap(beatmap);
-                this.handleClose();
-              })}
-              onMouseEnter={action(() => {
-                controller.hoveredBeatmap = beatmap;
-              })}
-              onMouseLeave={action(() => {
-                controller.hoveredBeatmap = null;
-              })}
-            >
-              <span className={`beatmapset-beatmap-picker__list-ruleset fal fa-extra-mode-${beatmap.mode}`} />
-              <DifficultyBadge rating={beatmap.difficulty_rating} />
-              <span className='beatmapset-beatmap-picker__list-name u-ellipsis-overflow'>
-                <span className='beatmapset-beatmap-picker__list-version'>{beatmap.version}</span>
-                {' '}
-                {this.props.renderMappers(beatmap)}
-              </span>
-            </a>
-          ))}
+        <div
+          className='beatmapset-beatmap-picker__list u-fancy-scrollbar'
+          role='listbox'
+          style={{ left: this.listPosition.left, top: this.listPosition.top }}
+        >
+          {controller.currentBeatmaps.map((beatmap) => {
+            const active = beatmap.id === controller.currentBeatmap.id;
+            const mappers = this.props.renderMappers(beatmap);
+
+            return (
+              <div
+                key={beatmap.id}
+                aria-selected={active}
+                className={classWithModifiers('beatmapset-beatmap-picker__list-item', { active })}
+                data-beatmap-id={beatmap.id}
+                onMouseEnter={this.handleItemMouseEnter}
+                onMouseLeave={this.handleItemMouseLeave}
+                role='option'
+                style={{ '--diff': getDiffColour(beatmap.difficulty_rating) } as React.CSSProperties}
+              >
+                <a
+                  className='beatmapset-beatmap-picker__list-link'
+                  data-beatmap-id={beatmap.id}
+                  href={controller.beatmapUrl(beatmap)}
+                  onClick={this.handleSelectItem}
+                >
+                  <span className={`beatmapset-beatmap-picker__list-ruleset fal fa-extra-mode-${beatmap.mode}`} />
+                  <DifficultyBadge rating={beatmap.difficulty_rating} />
+                  <span className='beatmapset-beatmap-picker__list-version u-ellipsis-overflow'>{beatmap.version}</span>
+                </a>
+                {mappers != null && (
+                  <span className='beatmapset-beatmap-picker__list-mappers u-ellipsis-overflow' onClick={this.handleMappersClick}>
+                    {mappers}
+                  </span>
+                )}
+                {active && (
+                  <span className='beatmapset-beatmap-picker__list-check fas fa-check' />
+                )}
+              </div>
+            );
+          })}
         </div>
       </Portal>
     );

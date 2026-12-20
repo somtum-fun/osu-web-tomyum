@@ -285,17 +285,21 @@ class UserProfileCustomization extends Model
         $this->setOption('scoring_mode', $value);
     }
 
-    /** TomYum: a Relax/Autopilot mode (osurx, osuap, taikorx, fruitsrx) or null for vanilla. */
+    /** TomYum: a Relax/Autopilot mode (osurx, osuap, taikorx, fruitsrx), a custom ruleset (slug or slug:relax|autopilot), or null for vanilla. */
     public function setTomyumDefaultVariantAttribute($value): void
     {
-        if (\App\Libraries\TomYumModeScores::variant($value) === null) {
+        if (\App\Libraries\TomYumModeScores::variant($value) !== null) {
+            // keep $value as-is (osurx, osuap, taikorx, fruitsrx)
+        } elseif (($custom = \App\Libraries\TomYumModeScores::parseDefaultCustom($value)) !== null) {
+            $value = $custom[1] === 'vanilla' ? $custom[0]->slug : "{$custom[0]->slug}:{$custom[1]}";
+        } else {
             $value = null;
         }
 
         $this->setOption('tomyum_default_variant', $value);
     }
 
-    /** TomYum: a player's starred modes (rulesets or Relax/Autopilot variants). Deduplicated, order kept. */
+    /** TomYum: a player's starred modes (rulesets, Relax/Autopilot variants, or custom rulesets). Deduplicated, order kept. */
     public function setTomyumFavoriteModesAttribute($value): void
     {
         $filtered = [];
@@ -308,8 +312,8 @@ class UserProfileCustomization extends Model
                     continue;
                 }
                 $filtered[] = $item;
-                if (count($filtered) >= 8) {
-                    break; // there are only 8 real modes; refuse more as spam defence
+                if (count($filtered) >= 32) {
+                    break; // spam defence across official + custom rulesets
                 }
             }
         }

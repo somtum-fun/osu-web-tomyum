@@ -39,6 +39,13 @@ class TomYumAccount
         return DB::table('tomyum_account_flags')->where('user_id', $userId)->whereNotNull('banned_at')->exists();
     }
 
+    public static function isWhitelisted(User|int $user): bool
+    {
+        $userId = $user instanceof User ? (int) $user->getKey() : $user;
+
+        return DB::table('tomyum_account_flags')->where('user_id', $userId)->whereNotNull('whitelisted_at')->exists();
+    }
+
     public static function setBanned(User $user, ?User $actor, ?string $reason): void
     {
         static::setFlag($user->getKey(), [

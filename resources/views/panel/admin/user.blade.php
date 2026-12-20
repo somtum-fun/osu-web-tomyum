@@ -72,6 +72,24 @@
                         <span class="tomyum-panel__kicker">Email</span>
                         <span class="tomyum-panel__fact-value" title="{{ $target->user_email }}">{{ $target->user_email ?? '—' }}</span>
                     </div>
+                    @php
+                        $clientUnlockRow = App\Libraries\TomYumClientUnlock::forUser($target);
+                        $clientUnlockedEffective = App\Libraries\TomYumClientUnlock::isUnlocked($target);
+                    @endphp
+                    <div class="tomyum-panel__fact">
+                        <span class="tomyum-panel__kicker">Client unlock</span>
+                        <span class="tomyum-panel__fact-value">
+                            <a href="#client-unlock">
+                                @if ($clientUnlockRow !== null)
+                                    {{ (App\Libraries\TomYumClientUnlock::STATUSES[$clientUnlockRow->status] ?? $clientUnlockRow->status).' ('.$clientUnlockRow->client_name.')' }}
+                                @elseif ($clientUnlockedEffective)
+                                    Unlocked (server whitelist)
+                                @else
+                                    Locked
+                                @endif
+                            </a>
+                        </span>
+                    </div>
                 </div>
             </div>
         </div>

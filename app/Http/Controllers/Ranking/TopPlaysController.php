@@ -24,7 +24,24 @@ class TopPlaysController extends Controller
     public function show(?string $rulesetName = null): Response
     {
         if ($rulesetName === null) {
+            if (($defaultCustom = \App\Libraries\TomYumModeScores::defaultCustomRuleset(\Auth::user())) !== null) {
+                return ujs_redirect(route('rankings.custom-rulesets', array_filter([
+                    'slug' => $defaultCustom[0]->slug,
+                    'type' => 'top_plays',
+                    'variant' => $defaultCustom[1] === 'vanilla' ? null : $defaultCustom[1],
+                ])));
+            }
+
             return ujs_redirect(route('rankings.top-plays', ['mode' => default_mode()]));
+        }
+
+        // TomYum: a custom lazer ruleset's top plays are on its own rankings page.
+        if (!isset(Beatmap::MODES[$rulesetName]) && ($custom = \App\Libraries\TomYumCustomRulesets::findBySlug($rulesetName)) !== null) {
+            return ujs_redirect(route('rankings.custom-rulesets', array_filter([
+                'slug' => $custom->slug,
+                'type' => 'top_plays',
+                'variant' => presence(get_string(\Request::input('variant'))),
+            ])));
         }
 
         $rulesetId = Beatmap::MODES[$rulesetName] ?? abort(422, 'invalid ruleset parameter');

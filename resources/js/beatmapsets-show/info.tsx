@@ -9,6 +9,8 @@ import { action, makeObservable, observable, runInAction } from 'mobx';
 import { observer } from 'mobx-react';
 import * as React from 'react';
 import { onErrorWithClick } from 'utils/ajax';
+import { classWithModifiers } from 'utils/css';
+import { trans } from 'utils/lang';
 import Controller from './controller';
 import MetadataEditor from './metadata-editor';
 
@@ -26,7 +28,6 @@ export default class Info extends React.Component<Props> {
   private get controller() {
     return this.props.controller;
   }
-
 
   private get withEditDescription() {
     return this.controller.beatmapset.description.bbcode != null;
@@ -47,9 +48,20 @@ export default class Info extends React.Component<Props> {
   }
 
   render() {
+    const cleanedHtml = (this.controller.beatmapset.description.description ?? '')
+      .replace(/^((?:<div[^>]*>\s*)*)(?:\s|<br\s*\/?>)+/, '$1')
+      .replace(/(?:\s|<br\s*\/?>)+((?:<\/div>\s*)*)$/, '$1');
+    const hasDescription = cleanedHtml.replace(/<[^>]*>/g, '').trim().length > 0
+      || /<(?:img|iframe|video|audio|hr)\b/i.test(cleanedHtml);
+    const canEdit = this.withEditDescription || this.withEditMetadata;
+
+    if (!hasDescription && !canEdit) {
+      return null;
+    }
+
     return (
       <div className='beatmapset-info u-fancy-scrollbar'>
-        {this.isEditingDescription &&
+        {this.isEditingDescription && (
           <Modal onClose={this.handleCloseDescriptionEditor}>
             <div className='osu-page'>
               <BbcodeEditor
@@ -63,30 +75,30 @@ export default class Info extends React.Component<Props> {
               />
             </div>
           </Modal>
-        }
+        )}
 
-        {this.isEditingMetadata &&
+        {this.isEditingMetadata && (
           <Modal onClose={this.handleCloseMetadataEditor}>
             <MetadataEditor controller={this.props.controller} onClose={this.handleCloseMetadataEditor} />
           </Modal>
-        }
+        )}
 
-        {/* TomYum: the design proposal's description card; the details, success rate and points of
-            failure are in the header now. */}
-        <div className='beatmapset-info__box beatmapset-info__box--description'>
-          <div
-            className='beatmapset-info__description'
-            dangerouslySetInnerHTML={{
-              // without the blank lines a post starts or ends with, so the card's spacing stays even
-              __html: (this.controller.beatmapset.description.description ?? '')
-                .replace(/^((?:<div[^>]*>\s*)*)(?:\s|<br\s*\/?>)+/, '$1')
-                .replace(/(?:\s|<br\s*\/?>)+((?:<\/div>\s*)*)$/, '$1'),
-            }}
-          />
-          <div className='beatmapset-info__edit-buttons'>
-            {this.withEditMetadata && this.renderEditMetadataButton()}
-            {this.withEditDescription && this.renderEditDescriptionButton()}
+        <div className={classWithModifiers('beatmapset-info__box', 'description', { empty: !hasDescription })}>
+          <div className='beatmapset-info__section-bar'>
+            <h2 className='beatmapset-info__section-title'>{trans('beatmapsets.show.info.description')}</h2>
+            {canEdit && (
+              <div className='beatmapset-info__edit-buttons'>
+                {this.withEditMetadata && this.renderEditMetadataButton()}
+                {this.withEditDescription && this.renderEditDescriptionButton()}
+              </div>
+            )}
           </div>
+          {hasDescription && (
+            <div
+              dangerouslySetInnerHTML={{ __html: cleanedHtml }}
+              className='beatmapset-info__description'
+            />
+          )}
         </div>
       </div>
     );

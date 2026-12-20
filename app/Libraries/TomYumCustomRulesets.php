@@ -14,9 +14,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Http;
 
 /**
- * TomYum: custom lazer rulesets from rulesets.info. Staff enable one in the admin panel, which pins its current release
- * (the DLL's URL, SHA-256 and size); TumThai downloads exactly that file, and a play submits only when the ruleset it
- * ran on has that hash. Their scores are the website's own (ruleset_id 10 and up), ranked by score: no pp.
+ * TomYum: custom osu!lazer rulesets from rulesets.info. Staff enable one in the admin panel, which pins its current
+ * release (the DLL's URL, SHA-256 and size); a play submits only when the ruleset it ran on has that hash. Their
+ * scores are the website's own (ruleset_id 10 and up), ranked by Pla-ra pp or by ranked score.
  */
 class TomYumCustomRulesets
 {
@@ -65,6 +65,24 @@ class TomYumCustomRulesets
         return $id === null ? null : (static::enabled()[$id] ?? null);
     }
 
+    /**
+     * A score's or user's custom ruleset as the API shows it ({id, slug, name}); null for osu!'s own rulesets. A
+     * ruleset staff have since turned off keeps its id, without a slug or name.
+     */
+    public static function apiRef(mixed $rulesetId): ?array
+    {
+        if (!static::isCustomId($rulesetId)) {
+            return null;
+        }
+        $ruleset = static::find($rulesetId);
+
+        return [
+            'id' => get_int($rulesetId),
+            'slug' => $ruleset?->slug,
+            'name' => $ruleset?->name,
+        ];
+    }
+
     public static function findBySlug(mixed $slug): ?TomYumCustomRuleset
     {
         if (!is_string($slug)) {
@@ -104,8 +122,52 @@ class TomYumCustomRulesets
     }
 
     /**
-     * Refuses a score token for a custom ruleset that isn't turned on, or whose DLL isn't the pinned one (by the SHA-256
-     * TumThai sends as ruleset_hash): the game shows why under "Score will not be submitted".
+     * Returns the assembly name of the first entry in `custom_rulesets` ("Assembly:sha256,...") whose SHA-256
+     * is not among staff-enabled custom rulesets, or null when every loaded custom ruleset is pinned.
+     */
+    public static function firstUnpinnedCustomRuleset(mixed $customRulesets): ?string
+    {
+        if (!is_string($customRulesets) || trim($customRulesets) === '') {
+            return null;
+        }
+
+        $pinned = [];
+        foreach (static::enabled() as $ruleset) {
+            if (is_string($ruleset->sha256) && $ruleset->sha256 !== '') {
+                $pinned[strtolower($ruleset->sha256)] = true;
+            }
+        }
+
+        foreach (explode(',', $customRulesets) as $entry) {
+            $trimmed = trim($entry);
+            if ($trimmed === '') {
+                continue;
+            }
+            $parts = explode(':', $trimmed, 2);
+            $name = substr(preg_replace('/[^A-Za-z0-9._-]/', '', $parts[0] ?? '') ?: 'unknown', 0, 80);
+            $sha = strtolower(trim($parts[1] ?? ''));
+            if (preg_match('/\A[0-9a-f]{64}\z/', $sha) !== 1 || !isset($pinned[$sha])) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Refuses score tokens on any mode (including official osu!/taiko/catch/mania) when the client reports an
+     * unpinned custom ruleset DLL loaded in its `custom_rulesets` list.
+     */
+    public static function refuseAnyUnpinnedLoaded(mixed $customRulesets): void
+    {
+        if (($unpinned = static::firstUnpinnedCustomRuleset($customRulesets)) !== null) {
+            abort(422, "An unverified custom ruleset ({$unpinned}) is loaded in your rulesets folder. Remove or update it to submit scores.");
+        }
+    }
+
+    /**
+     * Refuses a score token for a custom ruleset that isn't turned on, or whose DLL isn't the pinned one (by SHA-256):
+     * the game shows why under "Score will not be submitted".
      */
     public static function refuseUnpinned(mixed $rulesetId, mixed $hash): void
     {
@@ -117,15 +179,57 @@ class TomYumCustomRulesets
             abort(422, 'This ruleset isn\'t ranked on this server.');
         }
         if (!is_string($hash) || !hash_equals($ruleset->sha256, strtolower($hash))) {
-            abort(422, "Your {$ruleset->name} isn't the version this server ranks: update it in Settings > Custom rulesets.");
+            abort(422, "Your {$ruleset->name} isn't the version this server ranks: update it to the pinned release.");
         }
     }
 
-    /** Mods that play by themselves or for you: a custom ruleset's play with one isn't ranked. */
-    const UNRANKED_MODS = ['AT', 'CN', 'RX', 'AP', 'AU'];
+    /**
+     * Mods that play by themselves: a custom ruleset's play with one isn't ranked. Relax (RX) and Autopilot (AP) plays
+     * go on their own boards and rankings (VARIANTS).
+     */
+    const UNRANKED_MODS = ['AT', 'CN', 'AU'];
 
     /**
-     * A custom ruleset's mods as TumThai sent them, cleaned: [{acronym, settings?}], acronyms of 1-8 letters or digits,
+     * A ruleset's own mods that play or aim for you, by slug: sentakki's No Touch, tau's Dual, osu!fps's Magnetised.
+     */
+    const RULESET_UNRANKED_MODS = [
+        'sentakki' => ['NT'],
+        'tau' => ['DL'],
+        'osufps' => ['MG'],
+    ];
+
+    /** A custom ruleset's boards: normal (no RX or AP), Relax, Autopilot; `variant` in requests. */
+    const VARIANTS = ['vanilla', 'relax', 'autopilot'];
+
+    /**
+     * The board a request asks for (`variant`: relax or autopilot, or the beatmap page's rx / ap; anything else the
+     * normal one).
+     */
+    public static function variant(mixed $value): string
+    {
+        $value = match ($value) {
+            'rx' => 'relax',
+            'ap' => 'autopilot',
+            default => $value,
+        };
+
+        return in_array($value, static::VARIANTS, true) ? $value : 'vanilla';
+    }
+
+    /** SQL (on scores `$alias`) for the plays on a variant's board: normal has neither RX nor AP, Relax RX, Autopilot AP. */
+    public static function variantSql(string $variant, string $alias = 's'): string
+    {
+        $has = fn (string $acronym) => "JSON_CONTAINS(COALESCE(JSON_EXTRACT({$alias}.data, '$.mods[*].acronym'), JSON_ARRAY()), '\"{$acronym}\"')";
+
+        return match ($variant) {
+            'relax' => $has('RX'),
+            'autopilot' => $has('AP'),
+            default => "NOT {$has('RX')} AND NOT {$has('AP')}",
+        };
+    }
+
+    /**
+     * A custom ruleset's mods as sent by the client, cleaned: [{acronym, settings?}], acronyms of 1-8 letters or digits,
      * settings only scalar values, at most 20 mods.
      */
     public static function cleanMods(mixed $mods): array
@@ -154,14 +258,16 @@ class TomYumCustomRulesets
     }
 
     /** Whether a custom ruleset's play with these mods counts on the leaderboards (no automation mods or unranked RX settings). */
-    public static function modsRanked(array $mods): bool
+    public static function modsRanked(array $mods, mixed $rulesetId = null): bool
     {
         if (TomYumRankedModSettings::hasUnrankedRelaxSettings($mods)) {
             return false;
         }
+        $slug = static::find($rulesetId)?->slug;
+        $unranked = [...static::UNRANKED_MODS, ...($slug === null ? [] : (static::RULESET_UNRANKED_MODS[strtolower($slug)] ?? []))];
         foreach ($mods as $mod) {
             $acronym = is_array($mod) ? ($mod['acronym'] ?? null) : (is_object($mod) ? ($mod->acronym ?? null) : $mod);
-            if (is_string($acronym) && in_array(strtoupper($acronym), static::UNRANKED_MODS, true)) {
+            if (is_string($acronym) && in_array(strtoupper($acronym), $unranked, true)) {
                 return false;
             }
         }
@@ -169,7 +275,7 @@ class TomYumCustomRulesets
         return true;
     }
 
-    /** What TumThai (and anyone) reads: GET /api/v2/tomyum/rulesets. */
+    /** What clients and the website read: GET /api/v2/tomyum/rulesets. */
     public static function toApi(TomYumCustomRuleset $ruleset): array
     {
         return [
@@ -179,11 +285,15 @@ class TomYumCustomRulesets
             'assembly' => $ruleset->assembly,
             'description' => $ruleset->description,
             'icon_url' => $ruleset->icon_url,
+            'icon' => $ruleset->icon_url === null ? null : route('tomyum.rulesets.icon', ['slug' => $ruleset->slug]),
             'source_url' => $ruleset->source_url,
             'version' => $ruleset->version,
             'download_url' => $ruleset->download_url,
             'sha256' => $ruleset->sha256,
             'size' => $ruleset->size,
+            'mods' => static::mods($ruleset),
+            'variants' => static::variants($ruleset),
+            'ranking' => $ruleset->ranksByPp() ? 'pp' : 'score',
         ];
     }
 
@@ -219,6 +329,22 @@ class TomYumCustomRulesets
         Cache::forever($key, $mods);
 
         return $mods;
+    }
+
+    /** The boards a ruleset has: Normal, and Relax/Autopilot when it has those mods (all three when its mods are unknown). */
+    public static function variants(TomYumCustomRuleset $ruleset): array
+    {
+        $mods = static::mods($ruleset);
+        if ($mods === null) {
+            return ['vanilla', 'relax', 'autopilot'];
+        }
+        $acronyms = array_column($mods, 'acronym');
+
+        return array_values(array_filter([
+            'vanilla',
+            in_array('RX', $acronyms, true) ? 'relax' : null,
+            in_array('AP', $acronyms, true) ? 'autopilot' : null,
+        ]));
     }
 
     /**
@@ -291,6 +417,26 @@ class TomYumCustomRulesets
         Cache::forget(static::CACHE_KEY);
 
         return $ruleset;
+    }
+
+    /** Ranks the ruleset's players by "pp" (Pla-ra's) or "score"; null when it isn't one of ours. */
+    public static function setRanking(string $slug, string $ranking): ?TomYumCustomRuleset
+    {
+        $ruleset = TomYumCustomRuleset::where('slug', $slug)->first();
+        if ($ruleset !== null) {
+            $ruleset->ranking = $ranking === 'score' ? 'score' : 'pp';
+            $ruleset->save();
+            Cache::forget(static::CACHE_KEY);
+            TomYumCustomRulesetScores::rankingsChanged($ruleset->id);
+        }
+
+        return $ruleset;
+    }
+
+    /** True for a play in a custom ruleset ranked by score (its pp is kept, but not shown). */
+    public static function hidesPp(mixed $rulesetId): bool
+    {
+        return static::isCustomId($rulesetId) && !(static::find($rulesetId)?->ranksByPp() ?? true);
     }
 
     public static function disable(string $slug): ?TomYumCustomRuleset

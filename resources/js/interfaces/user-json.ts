@@ -35,8 +35,8 @@ interface UserJsonAvailableIncludes {
   beatmaps_modded_count: number;
   beatmapset_status_counts: BeatmapsetStatusCountsJson;
   blocks: UserRelationJson[];
-  // TomYum: the hover card's numbers, in their default ruleset (or default Relax/Autopilot variant).
-  card_statistics: UserStatisticsJson & { medal_count: number; ruleset: Ruleset | 'fruitsrx' | 'osuap' | 'osurx' | 'taikorx' };
+  // TomYum: the hover card's numbers, in their default ruleset (or default Relax/Autopilot variant / custom ruleset).
+  card_statistics: UserStatisticsJson & { medal_count: number; ruleset: Ruleset | string };
   comments_count: number;
   country: CountryJson | null;
   cover: UserCoverJson;
@@ -45,6 +45,7 @@ interface UserJsonAvailableIncludes {
     has_blocked: boolean;
   } | null;
   daily_challenge_user_stats: DailyChallengeUserStatsJson;
+  default_custom_ruleset: { icon: string | null; name: string; slug: string; variant: string } | null;
   favourite_beatmapset_count: number;
   follow_user_mapping: number[];
   follower_count: number;

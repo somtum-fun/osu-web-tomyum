@@ -5,7 +5,10 @@
 @php
     use App\Http\Controllers\RankingController;
 
-    if ($params['type'] === null) {
+    // TomYum: a custom ruleset's rankings page passes its own tabs.
+    if (isset($linksOverride)) {
+        $links = $linksOverride;
+    } elseif ($params['type'] === null) {
         $links = null;
     } else {
         $links = [];
@@ -36,9 +39,12 @@
         @include('objects._ruleset_selector', [
             'currentRuleset' => $params['mode'],
             'urlFn' => $rulesetSelectorUrlFn,
-            // TomYum: custom lazer rulesets' own rankings (by ranked score).
+            // TomYum: the custom ruleset this page is for, shown as the selected mode.
+            'customRulesetCurrent' => $customRulesetCurrent ?? null,
+            // TomYum: custom lazer rulesets' own rankings.
             'customRulesetLinks' => array_values(array_map(
-                fn ($r) => [$r->name, route('rankings.custom-rulesets', ['slug' => $r->slug])],
+                // From Top Plays, to its Top Plays.
+                fn ($r) => [$r->name, route('rankings.custom-rulesets', ['slug' => $r->slug, 'type' => ($params['type'] ?? null) === 'top_plays' || ($sort ?? null) === 'top_plays' ? 'top_plays' : null]), $r->icon_url === null ? null : route('tomyum.rulesets.icon', ['slug' => $r->slug])],
                 App\Libraries\TomYumCustomRulesets::enabled(),
             )),
         ])

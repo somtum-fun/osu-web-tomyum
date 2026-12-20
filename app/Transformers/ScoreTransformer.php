@@ -81,6 +81,10 @@ class ScoreTransformer extends TransformerAbstract
         }
 
         if ($score instanceof SoloScore) {
+            // TomYum: a custom lazer ruleset's play says which ruleset ({id, slug, name}).
+            if (($customRuleset = \App\Libraries\TomYumCustomRulesets::apiRef($score->ruleset_id)) !== null) {
+                $extraAttributes['custom_ruleset'] = $customRuleset;
+            }
             $extraAttributes['classic_total_score'] = $score->getClassicTotalScore();
             $extraAttributes['preserve'] = $score->preserve;
             $extraAttributes['processed'] = $score->isProcessed();
@@ -109,8 +113,10 @@ class ScoreTransformer extends TransformerAbstract
             'legacy_total_score' => $score->legacy_total_score,
             'max_combo' => $score->max_combo,
             'passed' => $score->passed,
-            'pp' => $score->pp,
+            // TomYum: a custom ruleset ranked by score keeps its plays' pp, but doesn't show it (tomyum_hides_pp).
+            'pp' => ($hidesPp = \App\Libraries\TomYumCustomRulesets::hidesPp($score->ruleset_id)) ? null : $score->pp,
             'ruleset_id' => $score->ruleset_id,
+            'tomyum_hides_pp' => $hidesPp,
             'started_at' => $score->getJsonTime('started_at'),
             'total_score' => $score->total_score,
             // TODO: remove this redundant field sometime after 2024-02
@@ -150,7 +156,11 @@ class ScoreTransformer extends TransformerAbstract
             'count_miss' => $score->countmiss,
         ];
 
+        // TomYum: a custom lazer ruleset's play keeps mode osu (the map's) and says which ruleset ({id, slug, name}).
+        $customRuleset = isset($soloScore) ? \App\Libraries\TomYumCustomRulesets::apiRef($soloScore->ruleset_id) : null;
+
         return [
+            ...($customRuleset === null ? [] : ['custom_ruleset' => $customRuleset]),
             'accuracy' => $score->accuracy(),
             'best_id' => $best?->getKey(),
             'created_at' => $score->getJsonTime('date'),

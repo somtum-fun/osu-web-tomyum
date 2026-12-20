@@ -21,6 +21,7 @@ class UserCompactTransformer extends TransformerAbstract
     const CARD_INCLUDES = [
         'country',
         'cover',
+        'default_custom_ruleset', // TomYum: when their default mode is a custom ruleset
         'groups',
         'playmode', // TomYum: the player card shows their default ruleset
         'profile_hue', // TomYum: and is tinted in their profile colour
@@ -30,6 +31,7 @@ class UserCompactTransformer extends TransformerAbstract
     const CARD_INCLUDES_PRELOAD = [
         'team',
         'userGroups',
+        'userProfileCustomization',
     ];
 
     // Minimum list of table fields required for the transformer with no includes.
@@ -85,6 +87,7 @@ class UserCompactTransformer extends TransformerAbstract
         'current_season_stats',
         'current_user_attributes',
         'daily_challenge_user_stats',
+        'default_custom_ruleset',
         'favourite_beatmapset_count',
         'follow_user_mapping',
         'follower_count',
@@ -541,6 +544,19 @@ class UserCompactTransformer extends TransformerAbstract
      */
     public function includeCardStatistics(User $user)
     {
+        if (($defaultCustom = \App\Libraries\TomYumModeScores::defaultCustomRuleset($user)) !== null) {
+            [$customRuleset, $customVariant] = $defaultCustom;
+            $baseStats = (new UserStatisticsTransformer())->transform($user->statistics('osu'));
+            $statistics = \App\Libraries\TomYumCustomRulesetScores::profileStatistics($user, $customRuleset, $baseStats, $customVariant);
+
+            return $this->primitive([
+                ...$statistics,
+                'country_rank' => $statistics['country_rank'] ?? ($statistics['rank']['country'] ?? null),
+                'medal_count' => $user->userAchievements()->count(),
+                'ruleset' => $customRuleset->slug,
+            ]);
+        }
+
         $defaultVariant = \App\Libraries\TomYumModeScores::defaultVariant($user);
         if ($defaultVariant !== null && ($tomyumMode = \App\Libraries\TomYumModeScores::variant($defaultVariant)) !== null) {
             $statistics = \App\Libraries\TomYumModeScores::statistics($user, $tomyumMode, 3);
@@ -563,6 +579,23 @@ class UserCompactTransformer extends TransformerAbstract
             'country_rank' => $stats?->countryRank(),
             'medal_count' => $user->userAchievements()->count(),
             'ruleset' => $user->playmode,
+        ]);
+    }
+
+    /** TomYum: their default custom ruleset ({slug, name, icon, variant}), or null when their default is one of osu!'s modes. */
+    public function includeDefaultCustomRuleset(User $user)
+    {
+        if (($defaultCustom = \App\Libraries\TomYumModeScores::defaultCustomRuleset($user)) === null) {
+            return $this->primitive(null);
+        }
+
+        [$customRuleset, $customVariant] = $defaultCustom;
+
+        return $this->primitive([
+            'slug' => $customRuleset->slug,
+            'name' => $customRuleset->name,
+            'icon' => $customRuleset->icon_url,
+            'variant' => $customVariant,
         ]);
     }
 

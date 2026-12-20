@@ -83,9 +83,11 @@ export class SearchFilter extends React.Component<Props> {
   }
 
   private readonly renderOption = (option: { id: string | null; name: string }) => {
+    const selected = this.isSelected(option.id);
     const cssClasses = classWithModifiers('beatmapsets-search-filter__item', this.props.variant, {
-      active: this.isSelected(option.id),
+      active: selected,
       'featured-artists': option.id === 'featured_artists',
+      graveyard: this.props.variant === 'pill' && option.id === 'graveyard',
     });
 
     let text = option.name;
@@ -96,20 +98,26 @@ export class SearchFilter extends React.Component<Props> {
     return (
       <a
         key={option.id}
+        aria-current={selected ? 'true' : undefined}
         className={cssClasses}
         data-filter-value={option.id}
         href={this.href(option.id)}
         onClick={this.select}
         style={this.props.variant === 'pill' ? {
           // statuses without their own colours (any, leaderboard, favourites, mine) are mint
-          '--bg': `hsl(var(--beatmapset-${option.id}-bg-hsl, var(--hsl-c2)))`,
-          '--colour': `var(--beatmapset-${option.id}-colour, hsl(var(--hsl-b4)))`,
+          '--pill-bg': `hsl(var(--beatmapset-${option.id}-bg-hsl, var(--hsl-c2)))`,
+          '--pill-colour': `var(--beatmapset-${option.id}-colour, hsl(var(--hsl-b4)))`,
         } as React.CSSProperties : undefined}
         title={this.props.variant === 'grade' ? text : undefined}
       >
-        {this.props.variant === 'grade'
-          ? <span className={`score-rank score-rank--${option.id ?? ''}`} />
-          : text}
+        {this.props.variant === 'grade' ? (
+          <span className={`score-rank score-rank--${option.id ?? ''}`} />
+        ) : this.props.variant === 'pill' ? (
+          <>
+            <span className='beatmapsets-search-filter__pill-dot' />
+            <span className='beatmapsets-search-filter__pill-label'>{text}</span>
+          </>
+        ) : text}
       </a>
     );
   };

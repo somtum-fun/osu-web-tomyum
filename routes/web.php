@@ -222,6 +222,12 @@ Route::group(['middleware' => ['web']], function () {
             Route::post('users/{user}/username-rollback', 'AdminController@usernameRollback')->name('users.username-rollback');
             Route::post('users/{user}/username-reset', 'AdminController@usernameReset')->name('users.username-reset');
 
+            // TomYum: third-party osu!lazer client access requests & trusted version hashes.
+            Route::get('client-unlocks', 'ClientUnlocksController@index')->name('client-unlocks.index');
+            Route::post('client-unlocks/clients', 'ClientUnlocksController@saveClients')->name('client-unlocks.clients');
+            Route::post('client-unlocks/grant', 'ClientUnlocksController@grant')->name('client-unlocks.grant');
+            Route::post('client-unlocks/{user}', 'ClientUnlocksController@update')->where('user', '[0-9]+')->name('client-unlocks.update');
+
             Route::get('daily-challenge', 'DailyChallengeController@index')->name('daily-challenge.index');
             Route::post('daily-challenge', 'DailyChallengeController@store')->name('daily-challenge.store');
             Route::post('daily-challenge/{item}/move', 'DailyChallengeController@move')->name('daily-challenge.move');
@@ -288,6 +294,7 @@ Route::group(['middleware' => ['web']], function () {
             Route::get('rulesets', 'RulesetsController@index')->name('rulesets.index');
             Route::post('rulesets/{slug}/pin', 'RulesetsController@pin')->name('rulesets.pin');
             Route::post('rulesets/{slug}/disable', 'RulesetsController@disable')->name('rulesets.disable');
+            Route::post('rulesets/{slug}/ranking', 'RulesetsController@ranking')->name('rulesets.ranking');
             Route::get('matchmaking', 'MatchmakingController@index')->name('matchmaking.index');
             Route::post('matchmaking', 'MatchmakingController@store')->name('matchmaking.store');
             Route::post('matchmaking/{pool}', 'MatchmakingController@update')->name('matchmaking.update');
@@ -579,6 +586,11 @@ Route::group(['middleware' => ['web']], function () {
             Route::get('lastfm/callback/{state?}', 'Account\LastFmController@callback')->name('lastfm.callback');
             Route::get('lastfm/recent', 'Account\LastFmController@recent')->name('lastfm.recent');
             Route::delete('lastfm', 'Account\LastFmController@destroy')->name('lastfm.destroy');
+
+            // TomYum: third-party osu!lazer client access request page (/home/account/client-unlock).
+            Route::get('client-unlock', 'Account\ClientUnlockController@show')->name('client-unlock.show');
+            Route::post('client-unlock', 'Account\ClientUnlockController@store')->name('client-unlock.store');
+            Route::delete('client-unlock', 'Account\ClientUnlockController@destroy')->name('client-unlock.destroy');
         });
 
         Route::get('quick-search', 'HomeController@quickSearch')->name('quick-search');
@@ -659,8 +671,9 @@ Route::group(['middleware' => ['web']], function () {
     Route::resource('rankings/daily-challenge', 'Ranking\DailyChallengeController', ['only' => ['index', 'show']]);
     Route::get('rankings/ranked-play/{mode?}/{pool?}', 'Ranking\MatchmakingController@show')->name('rankings.matchmaking');
     Route::get('rankings/top-plays/{mode?}', 'Ranking\TopPlaysController@show')->name('rankings.top-plays');
-    // TomYum: custom lazer rulesets' rankings, by ranked score (TomYumCustomRulesetScores).
+    // TomYum: custom lazer rulesets' rankings (TomYumCustomRulesetScores).
     Route::get('rankings/rulesets/{slug?}', 'TomYumRulesetsController@rankings')->name('rankings.custom-rulesets');
+    Route::get('tomyum/rulesets/{slug}/icon', 'TomYumRulesetsController@icon')->name('tomyum.rulesets.icon');
     Route::get('rankings/{mode?}/{type?}/{sort?}', 'RankingController@index')->name('rankings');
 
     Route::resource('reports', 'ReportsController', ['only' => ['store']]);
@@ -745,6 +758,7 @@ Route::group(['middleware' => ['web']], function () {
             Route::resource('cart', 'CartController', ['only' => ['store']]);
 
             Route::resource('checkout', 'CheckoutController', ['only' => ['show', 'store']]);
+            Route::post('checkout/{checkout}/truemoney', 'TomYumCheckoutController@truemoney')->name('checkout.tomyum.truemoney');
             Route::post('checkout/{checkout}/stripe', 'TomYumCheckoutController@stripe')->name('checkout.tomyum.stripe');
             Route::get('checkout/{checkout}/stripe-return', 'TomYumCheckoutController@stripeReturn')->name('checkout.tomyum.stripe-return');
             Route::post('checkout/{checkout}/ton', 'TomYumCheckoutController@tonStart')->name('checkout.tomyum.ton');
@@ -1005,8 +1019,9 @@ Route::group(['as' => 'api.', 'prefix' => 'api', 'middleware' => ['api', Throttl
 
         Route::apiResource('seasonal-backgrounds', 'SeasonalBackgroundsController', ['only' => ['index']]);
 
-        //  GET /api/v2/tomyum/rulesets (TomYum: custom lazer rulesets, their pinned DLLs; TumThai reads it)
+        //  GET /api/v2/tomyum/rulesets (TomYum: custom lazer rulesets and their pinned DLLs)
         Route::get('tomyum/rulesets', 'TomYumRulesetsController@index')->name('tomyum.rulesets');
+        Route::get('tomyum/rulesets/{slug}/me', 'TomYumRulesetsController@me')->name('tomyum.rulesets.me');
 
         Route::group(['prefix' => 'scores', 'as' => 'scores.'], function () {
             Route::get('{score}/download', 'ScoresController@download')->middleware(ThrottleRequests::getApiThrottle('scores_download'))->name('download');
@@ -1131,6 +1146,7 @@ Route::group(['prefix' => '_lio', 'middleware' => 'lio', 'as' => 'interop.'], fu
     Route::post('tomyum/grant-supporter', 'TomYumInterOpController@grantSupporter');
     // TomYum: in-game chat into website chat, and the game's channels on the website.
     Route::post('tomyum/chat-message', 'TomYumInterOpController@chatMessage');
+    Route::post('tomyum/chat-messages', 'TomYumInterOpController@chatMessages');
     Route::post('tomyum/chat-channels', 'TomYumInterOpController@chatChannels');
     Route::post('tomyum/beatmapset-extras/{beatmapset}', 'TomYumInterOpController@beatmapsetExtras');
     // TomYum: BN groups as BN Management (QAT) decided them (applications, evaluations, resignations).

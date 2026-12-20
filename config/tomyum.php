@@ -7,6 +7,10 @@ return [
     // Where the website reaches TomYum's admin API: its compose service on the shared network.
     'admin_url' => env('TOMYUM_ADMIN_URL', 'http://server:8080'),
 
+    // Pla-ra sidecar (services/TomYum.Plara): stars and pp for custom lazer rulesets.
+    'plara_url' => env('TOMYUM_PLARA_URL', 'http://plara:9100'),
+    'plara_key' => presence(env('TOMYUM_PLARA_KEY')),
+
     // The server's name where the website speaks for it (support ticket mail, the maintenance notice).
     'server_name' => presence(env('TOMYUM_SERVER_NAME')) ?? 'TomYum',
 
@@ -61,10 +65,14 @@ return [
     // server's TOMYUM_RANKING__INACTIVEDAYS must say the same).
     'ranking_inactive_days' => get_int(env('TOMYUM_RANKING_INACTIVE_DAYS')) ?? 0,
 
-    // Store payments (Stripe) through payments-service (Store\TomYumCheckoutController):
-    // where it's reached from here; empty, paying fails with "not available".
+    // Store payments (TrueMoney, Stripe, and direct on-chain TON / USDT on TON) through payments-service-tomyum
+    // (Store\TomYumCheckoutController): where it's reached from here; empty, paying fails with "not available".
     'payments' => [
         'url' => presence(env('TOMYUM_PAYMENTS_URL')),
+        'providers' => array_values(array_intersect(
+            array_map('trim', explode(',', strtolower(presence(env('TOMYUM_STORE_PROVIDERS')) ?? 'truemoney,stripe,ton'))),
+            ['truemoney', 'stripe', 'ton'],
+        )),
     ],
 
     // Accounts players link in their settings (App\Libraries\TomYumConnections): an osu! OAuth app

@@ -1,13 +1,12 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the GNU Affero General Public License v3.0.
 // See the LICENCE file in the repository root for full licence text.
 
-// TomYum: the beatmap listing after osu!'s search design proposal (beatmaps/search-panel.tsx,
-// search-filter.tsx, search-content.tsx): the keywords in a rounded box, the filters in columns
-// under a line each, the selected ones marked with a lime dot, statuses as coloured pills and ranks
-// as grade badges; then "View Nano Mini Normal Extra Cover List" and the sort.
+// TomYum: column-based beatmap listing filters in osu!'s native tonal & pill visual language
+// (beatmaps/search-panel.tsx, search-filter.tsx, search-content.tsx).
 .beatmapsets-search:not(.beatmapsets-search--sticky) {
   background-color: hsl(var(--hsl-b5));
-  padding-bottom: 24px;
+  padding-bottom: 16px;
+  padding-top: 14px;
 
   .beatmapsets-search__cover {
     display: none;
@@ -17,11 +16,17 @@
     background-color: hsl(var(--hsl-b4));
     border: none;
     border-radius: 10px;
-    margin: 16px 0 10px;
+    margin: 0 0 16px;
+    transition: background-color 120ms, box-shadow 120ms;
+
+    &:has(.beatmapsets-search__input:focus) {
+      background-color: hsl(var(--hsl-b3));
+      box-shadow: inset 0 0 0 2px hsl(var(--hsl-h1));
+    }
   }
 
   .beatmapsets-search__input {
-    font-size: 20px;
+    font-size: 18px;
     padding: 10px 0;
   }
 }
@@ -29,19 +34,119 @@
 .beatmapsets-search {
   &__columns {
     display: grid;
-    gap: 16px 10px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 16px;
+    grid-template-columns: minmax(0, 1fr);
 
-    @media @desktop {
-      grid-template-columns: 1fr 2fr repeat(5, 1fr);
+    &--primary {
+      @media @mobile {
+        .beatmapsets-search__column:first-child .beatmapsets-search-filter__items {
+          display: grid;
+          gap: 3px 6px;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media @desktop {
+        gap: 16px 26px;
+        grid-template-columns: minmax(120px, 0.72fr) minmax(260px, 1.48fr) minmax(210px, 1.2fr);
+      }
+    }
+
+    &--advanced {
+      border-top: 2px solid hsl(var(--hsl-b6));
+      margin-top: 12px;
+      padding-top: 14px;
+
+      @media @narrow-up {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      @media @desktop {
+        gap: 16px 22px;
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.35fr) minmax(0, 1.15fr) minmax(0, 0.9fr);
+      }
     }
   }
 
   &__column {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
     min-width: 0;
+  }
+
+  &__advanced-bar {
+    align-items: center;
+    border-top: 2px solid hsl(var(--hsl-b6));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    justify-content: space-between;
+    margin-top: 14px;
+    padding-top: 10px;
+  }
+
+  &__advanced-toggle {
+    .reset-input();
+    align-items: center;
+    background-color: hsl(var(--hsl-b4));
+    border-radius: 10000px;
+    color: hsl(var(--hsl-c2));
+    cursor: pointer;
+    display: inline-flex;
+    font-size: @font-size--normal;
+    font-weight: 600;
+    gap: 7px;
+    padding: 5px 14px;
+    transition: background-color 120ms, color 120ms;
+
+    &:hover,
+    &:focus-visible {
+      background-color: hsl(var(--hsl-b3));
+      color: hsl(var(--hsl-c1));
+    }
+
+    &--active {
+      background-color: hsl(var(--hsl-b3));
+      color: hsl(var(--hsl-c1));
+    }
+  }
+
+  &__advanced-chevron {
+    font-size: 10px;
+    opacity: 0.85;
+  }
+
+  &__advanced-count {
+    background-color: hsl(var(--hsl-h2));
+    border-radius: 10000px;
+    color: #fff;
+    font-size: @font-size--small;
+    font-weight: 700;
+    line-height: 1;
+    min-width: 16px;
+    padding: 2px 6px;
+    text-align: center;
+  }
+
+  &__reset {
+    .reset-input();
+    align-items: center;
+    border-radius: 10000px;
+    color: hsl(var(--hsl-l2));
+    cursor: pointer;
+    display: inline-flex;
+    font-size: @font-size--normal;
+    font-weight: 600;
+    gap: 5px;
+    padding: 4px 12px;
+    transition: background-color 120ms, color 120ms;
+
+    &:hover,
+    &:focus-visible {
+      background-color: hsl(var(--hsl-b4));
+      color: hsl(var(--hsl-c1));
+    }
   }
 }
 
@@ -52,115 +157,241 @@
     margin: 0;
     padding-top: 6px;
 
-    // A little larger than the design's 10px, as clear as the game's (it draws them 1.4x).
     .beatmapsets-search-filter__header {
       color: hsl(var(--hsl-c1));
       font-size: @font-size--normal;
       font-weight: 700;
-      margin: 0 0 5px;
+      line-height: 1.3;
+      margin: 0 0 6px;
     }
 
     .beatmapsets-search-filter__items {
-      align-items: flex-start;
+      align-items: stretch;
       flex-direction: column;
       flex-wrap: nowrap;
       gap: 2px;
     }
 
     .beatmapsets-search-filter__item {
-      --colour: hsl(var(--hsl-c2));
+      --colour: hsla(var(--hsl-c2), 0.72);
       --colour-hover: hsl(var(--hsl-c1));
+      align-items: center;
+      border-radius: 10000px;
+      display: flex;
       font-size: @font-size--normal;
+      line-height: 1.35;
+      min-width: 0;
+      padding: 2px 10px 2px 16px;
       position: relative;
+      text-decoration: none;
+      transition: background-color 100ms, color 100ms;
+      width: 100%;
 
-      // the lime dot before a selected one
-      &--active::before {
-        background-color: hsl(var(--hsl-lime-1));
-        border-radius: 50%;
-        content: "";
-        height: 4px;
-        left: -9px;
-        position: absolute;
-        top: calc(50% - 2px);
-        width: 4px;
+      &:hover,
+      &:focus-visible {
+        background-color: hsla(var(--hsl-b4), 0.85);
+        color: var(--colour-hover);
+        text-decoration: none;
       }
 
       &--active {
         --colour: hsl(var(--hsl-c1));
+        --colour-hover: hsl(var(--hsl-c1));
+        background-color: hsl(var(--hsl-b4));
+        font-weight: 700;
+
+        &::before {
+          background-color: hsl(var(--hsl-lime-1));
+          border-radius: 50%;
+          content: "";
+          height: 5px;
+          left: 6px;
+          position: absolute;
+          top: calc(50% - 2.5px);
+          width: 5px;
+        }
+      }
+
+      &--featured-artists {
+        --colour: hsla(var(--hsl-orange-1), 0.85);
+        --colour-hover: hsl(var(--hsl-orange-1));
+
+        &.beatmapsets-search-filter__item--active {
+          --colour: hsl(var(--hsl-orange-1));
+          --colour-hover: hsl(var(--hsl-orange-1));
+        }
       }
     }
   }
 
-  // Categories: each status a pill in its colour
+  &--primary {
+    border-top-color: hsl(var(--hsl-h1));
+
+    .beatmapsets-search-filter__header {
+      color: hsl(var(--hsl-c1));
+      font-size: @font-size--normal-2;
+    }
+  }
+
+  &--two-col {
+    .beatmapsets-search-filter__items {
+      display: grid;
+      gap: 2px 6px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  // Categories: osu!'s rounded status pills — quiet tonal pill with status dot when unselected,
+  // vivid full-colour status pill when active.
   &--pill {
     .beatmapsets-search-filter__items {
-      gap: 4px;
+      gap: 5px 6px;
     }
 
     .beatmapsets-search-filter__item {
-      background-color: var(--bg);
+      --colour: hsla(var(--hsl-c2), 0.8);
+      --colour-hover: hsl(var(--hsl-c1));
+      background-color: hsl(var(--hsl-b4));
       border-radius: 10000px;
       color: var(--colour);
-      font-size: 11px;
+      font-size: @font-size--small-2;
       font-weight: 700;
-      line-height: 18px;
+      gap: 6px;
+      line-height: 1.3;
       outline: none;
-      max-width: 100%;
-      opacity: 0.55;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      width: 110px;
-      text-align: center;
+      padding: 4px 10px;
       text-transform: uppercase;
+      width: 100%;
+
+      &::before {
+        display: none;
+      }
 
       &:hover,
       &:focus,
       &:active {
-        color: var(--colour);
-        opacity: 0.85;
+        background-color: hsl(var(--hsl-b3));
+        color: var(--colour-hover);
       }
 
       &--active {
-        opacity: 1;
+        --colour: var(--pill-colour);
+        --colour-hover: var(--pill-colour);
+        background-color: var(--pill-bg);
+        color: var(--colour);
+        font-weight: 800;
+
+        &:hover,
+        &:focus,
+        &:active {
+          background-color: var(--pill-bg);
+          color: var(--colour);
+          filter: brightness(1.06);
+        }
+
+        .beatmapsets-search-filter__pill-dot {
+          background-color: currentColor;
+          opacity: 0.45;
+        }
       }
+
+      &--graveyard {
+        .beatmapsets-search-filter__pill-dot {
+          background-color: hsl(var(--hsl-b1));
+        }
+
+        &.beatmapsets-search-filter__item--active {
+          --colour: hsl(var(--hsl-c1));
+          --colour-hover: hsl(var(--hsl-c1));
+          box-shadow: inset 0 0 0 1px hsl(var(--hsl-b2));
+        }
+      }
+    }
+
+    .beatmapsets-search-filter__pill-dot {
+      background-color: var(--pill-bg);
+      border-radius: 50%;
+      flex: none;
+      height: 7px;
+      width: 7px;
+    }
+
+    .beatmapsets-search-filter__pill-label {
+      .ellipsis-overflow();
+      min-width: 0;
     }
   }
 
-  // Rank Achieved: the grade badges, four a row
+  // Rank Achieved: clean borderless grade badges in a 4x2 grid, vividly lit when selected.
   &--grade {
     .beatmapsets-search-filter__items {
       display: grid;
-      gap: 10px 14px;
-      grid-template-columns: repeat(4, max-content);
-      padding-left: 10px;
+      gap: 6px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding-left: 0;
     }
 
     .beatmapsets-search-filter__item {
+      background-color: transparent;
+      border-radius: 10000px;
       display: flex;
-      opacity: 0.5;
+      justify-content: center;
+      padding: 4px 2px;
+      width: 100%;
 
-      &:hover {
-        opacity: 0.8;
+      &::before {
+        display: none;
+      }
+
+      .score-rank {
+        filter: saturate(0.25);
+        font-size: 20px;
+        opacity: 0.35;
+        transition: filter 100ms, opacity 100ms, transform 100ms;
+      }
+
+      &:hover,
+      &:focus-visible {
+        background-color: hsl(var(--hsl-b4));
+
+        .score-rank {
+          filter: none;
+          opacity: 0.85;
+        }
       }
 
       &--active {
-        opacity: 1;
-      }
-    }
+        background-color: hsl(var(--hsl-b3));
+        box-shadow: inset 0 -2px 0 hsl(var(--hsl-lime-1));
 
-    .score-rank {
-      font-size: 20px;
+        .score-rank {
+          filter: none;
+          opacity: 1;
+        }
+      }
     }
   }
 }
 
 .beatmapsets {
   &__toolbar {
-    background-color: hsl(var(--hsl-b5));
+    background-color: hsl(var(--hsl-b4));
     flex-wrap: wrap;
-    gap: 6px 20px;
-    padding: 14px 20px 4px;
+    gap: 8px 20px;
+    padding: 8px 20px;
+
+    .sort--beatmapsets {
+      padding: 0;
+    }
+
+    .sort__item {
+      margin: 2px;
+      padding: 4px 8px;
+    }
+
+    .sort__items {
+      margin: -2px;
+    }
   }
 
   // "View Nano Mini Normal Extra Cover List"
@@ -169,24 +400,32 @@
     display: flex;
     flex-wrap: wrap;
     font-size: @font-size--normal;
-    gap: 4px 16px;
+    gap: 2px;
   }
 
   &__views-title {
     color: hsl(var(--hsl-c1));
+    font-weight: 600;
+    margin-right: 6px;
   }
 
   &__view {
     .reset-input();
+    .default-border-radius();
     color: hsl(var(--hsl-l1));
     cursor: pointer;
     font-weight: 600;
+    padding: 4px 8px;
+    transition: background-color 100ms, color 100ms;
 
-    &:hover {
+    &:hover,
+    &:focus-visible {
+      background-color: hsl(var(--hsl-b3));
       color: hsl(var(--hsl-c1));
     }
 
     &--active {
+      background-color: hsl(var(--hsl-b3));
       color: hsl(var(--hsl-c1));
       font-weight: 700;
     }

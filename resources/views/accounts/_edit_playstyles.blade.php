@@ -62,6 +62,14 @@
                         foreach (App\Libraries\TomYumModeScores::MODES as $variant => [$ruleset]) {
                             $defaultChoices[$variant] = osu_trans("beatmaps.mode.{$ruleset}").(str_ends_with($variant, 'ap') ? ' Autopilot' : ' Relax');
                         }
+                        foreach (App\Libraries\TomYumCustomRulesets::enabled() as $customRuleset) {
+                            $defaultChoices[$customRuleset->slug] = $customRuleset->name;
+                            foreach (App\Libraries\TomYumCustomRulesets::variants($customRuleset) as $cVariant) {
+                                if ($cVariant !== 'vanilla') {
+                                    $defaultChoices["{$customRuleset->slug}:{$cVariant}"] = $customRuleset->name.' '.($cVariant === 'autopilot' ? 'Autopilot' : 'Relax');
+                                }
+                            }
+                        }
                     @endphp
                     @foreach ($defaultChoices as $choice => $label)
                         <label class="account-edit-entry__checkbox">

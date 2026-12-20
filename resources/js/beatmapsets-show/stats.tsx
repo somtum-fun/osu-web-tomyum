@@ -1,27 +1,49 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the GNU Affero General Public License v3.0.
 // See the LICENCE file in the repository root for full licence text.
 
+import UserJson from 'interfaces/user-json';
+import { route } from 'laroute';
 import { computed, makeObservable } from 'mobx';
 import { observer } from 'mobx-react';
 import * as React from 'react';
+import { classWithModifiers } from 'utils/css';
 import { formatNumber, formatStarRating } from 'utils/html';
 import { trans, transChoice } from 'utils/lang';
 import Controller from './controller';
 
 interface Props {
   controller: Controller;
+  favourites?: UserJson[];
   part: 'numbers' | 'ratings';
 }
 
-// TomYum: the design proposal's middle and right columns: the difficulty's object counts and its
-// settings as bars (part 'numbers'), then how many plays pass, the user rating and its spread
-// (part 'ratings').
+export function getRatingSummary(ratingsRaw: number[]) {
+  // ratingsRaw[0] is invalid rating 0 data
+  const ratings = ratingsRaw.slice(1);
+  let negative = 0;
+  let positive = 0;
+
+  ratings.forEach((count, i) => {
+    if (i < 5) {
+      negative += count;
+    } else {
+      positive += count;
+    }
+  });
+
+  return {
+    negative,
+    positive,
+    ratings,
+    total: negative + positive,
+  };
+}
+
 @observer
 export default class Stats extends React.Component<Props> {
-  // the one in beatmapset has invalid rating 0 data in it
   @computed
-  private get ratings() {
-    return this.props.controller.beatmapset.ratings.slice(1);
+  private get ratingSummary() {
+    return getRatingSummary(this.props.controller.beatmapset.ratings);
   }
 
   private get statKeys() {
@@ -42,28 +64,26 @@ export default class Stats extends React.Component<Props> {
 
   render() {
     if (this.props.part === 'ratings') {
-      return (
-        <div className='beatmapset-header-v2__ratings'>
-          {this.renderSuccessRate()}
-          {this.props.controller.beatmapset.is_scoreable && this.renderRating()}
-        </div>
-      );
+      return this.renderRatingsSection();
     }
 
     const beatmap = this.props.controller.currentBeatmap;
+    const showSpinners = beatmap.mode !== 'mania' && beatmap.count_spinners > 0;
 
     return (
-      <div className='beatmapset-header-v2__stats'>
-        <div className='beatmapset-header-v2__counts'>
-          {this.renderCount(trans('beatmapsets.show.stats.count_circles'), beatmap.count_circles)}
-          {this.renderCount(trans('beatmapsets.show.stats.count_sliders'), beatmap.count_sliders)}
-          {this.renderCount('Spinner Count', beatmap.count_spinners)}
+      <section className='beatmapset-header-v2__section beatmapset-header-v2__stats'>
+        <h2 className='beatmapset-header-v2__section-title'>Difficulty Statistics</h2>
+
+        <div className={classWithModifiers('beatmapset-header-v2__counts', { two: !showSpinners })}>
+          {this.renderCount('Circles', beatmap.count_circles, trans('beatmapsets.show.stats.count_circles'))}
+          {this.renderCount('Sliders', beatmap.count_sliders, trans('beatmapsets.show.stats.count_sliders'))}
+          {showSpinners && this.renderCount('Spinners', beatmap.count_spinners, 'Spinner Count')}
         </div>
 
         <div className='beatmapset-header-v2__stat-rows'>
           {this.statKeys.map(this.renderStat)}
         </div>
-      </div>
+      </section>
     );
   }
 
@@ -75,32 +95,94 @@ export default class Stats extends React.Component<Props> {
     );
   }
 
+  private renderCount(label: string, count: number, title?: string) {
+    return (
+      <div className='beatmapset-header-v2__count' title={title}>
+        <div className='beatmapset-header-v2__count-label'>{label}</div>
+        <div className='beatmapset-header-v2__count-value'>{formatNumber(count)}</div>
+      </div>
+    );
+  }
+
+  private renderFavourites() {
+    const beatmapset = this.props.controller.beatmapset;
+    const count = beatmapset.favourite_count;
+    if (count <= 0) {
+      return null;
+    }
+
+    const shown = this.props.favourites ?? [];
+
+    return (
+      <div className='beatmapset-header-v2__rating-block'>
+        <div className='beatmapset-header-v2__rating-header'>
+          <span className='beatmapset-header-v2__rating-label'>{trans('beatmapsets.show.stats.favourites')}</span>
+          <span className='beatmapset-header-v2__rating-meta'>{formatNumber(count)}</span>
+        </div>
+        {shown.length > 0 && (
+          <div className='beatmapset-header-v2__favourites'>
+            {shown.map((user) => (
+              <a
+                key={user.id}
+                className='beatmapset-header-v2__favourite js-usercard'
+                data-card-size='compact'
+                data-tooltip-position='top center'
+                data-user-id={user.id}
+                href={route('users.show', { user: user.id })}
+                style={{ backgroundImage: `url('${user.avatar_url}')` }}
+              />
+            ))}
+            {count > shown.length && (
+              <span className='beatmapset-header-v2__favourites-more'>+{formatNumber(count - shown.length)}</span>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  private renderPlayCounts() {
+    const beatmapset = this.props.controller.beatmapset;
+    const beatmap = this.props.controller.currentBeatmap;
+    const showTotal = beatmapset.play_count > 0;
+    const showDiff = beatmap.playcount > 0 && beatmapset.beatmaps.length > 1;
+
+    if (!showTotal && !showDiff) {
+      return null;
+    }
+
+    return (
+      <div className={classWithModifiers('beatmapset-header-v2__counts', { single: !(showTotal && showDiff), two: showTotal && showDiff })}>
+        {showTotal && this.renderCount('Total Plays', beatmapset.play_count)}
+        {showDiff && this.renderCount('Difficulty Plays', beatmap.playcount)}
+      </div>
+    );
+  }
+
   private renderRating() {
-    const ratings = this.ratings;
-    let negative = 0;
-    let positive = 0;
-    ratings.forEach((count, i) => {
-      if (i < 5) {
-        negative += count;
-      } else {
-        positive += count;
-      }
-    });
-    const total = negative + positive;
+    if (!this.props.controller.beatmapset.is_scoreable) {
+      return null;
+    }
+
+    const { negative, positive, ratings, total } = this.ratingSummary;
+    if (total === 0) {
+      return null;
+    }
+
     const maxValue = Math.max(1, ...ratings);
 
     return (
       <>
         <div className='beatmapset-header-v2__rating-block'>
-          <div className='beatmapset-header-v2__rating-label'>
-            {trans('beatmapsets.show.stats.user-rating')}
-            {total > 0 && ` (${formatNumber(this.props.controller.beatmapset.rating, 2)})`}
+          <div className='beatmapset-header-v2__rating-header'>
+            <span className='beatmapset-header-v2__rating-label'>{trans('beatmapsets.show.stats.user-rating')}</span>
+            <span className='beatmapset-header-v2__rating-meta'>{formatNumber(this.props.controller.beatmapset.rating, 2)} / 10</span>
           </div>
           <div className='beatmapset-header-v2__rating-values'>
-            <span>{formatNumber(negative)}</span>
-            <span>{formatNumber(positive)}</span>
+            <span className='beatmapset-header-v2__rating-pos' title='Positive ratings (6–10)'>{formatNumber(positive)} positive</span>
+            <span className='beatmapset-header-v2__rating-neg' title='Negative ratings (1–5)'>{formatNumber(negative)} negative</span>
           </div>
-          {this.renderBar(total === 0 ? 0 : positive / total, 'rating')}
+          {this.renderBar(positive / total, 'rating')}
         </div>
 
         <div className='beatmapset-header-v2__rating-block'>
@@ -110,8 +192,8 @@ export default class Stats extends React.Component<Props> {
               <div
                 key={i}
                 className={`beatmapset-header-v2__spread-bar beatmapset-header-v2__spread-bar--${i + 1}`}
-                style={{ height: `${Math.max(6, 100 * count / maxValue)}%` }}
-                title={formatNumber(count)}
+                style={{ height: `${count === 0 ? 4 : Math.max(8, 100 * count / maxValue)}%`, opacity: count === 0 ? 0.25 : 1 }}
+                title={`${i + 1}: ${formatNumber(count)}`}
               />
             ))}
           </div>
@@ -120,44 +202,26 @@ export default class Stats extends React.Component<Props> {
     );
   }
 
-  private renderSuccessRate() {
-    const beatmap = this.props.controller.currentBeatmap;
+  private renderRatingsSection() {
+    const playCounts = this.renderPlayCounts();
+    const successRate = this.renderSuccessRate();
+    const ratings = this.renderRating();
+    const favourites = this.renderFavourites();
 
-    if (beatmap.playcount === 0) {
-      return (
-        <div className='beatmapset-header-v2__rating-block'>
-          <div className='beatmapset-header-v2__rating-label'>{trans('beatmapsets.show.info.success-rate')}</div>
-          <div className='beatmapset-header-v2__rating-empty'>{trans('beatmapsets.show.info.no_scores')}</div>
-        </div>
-      );
+    if (playCounts == null && successRate == null && ratings == null && favourites == null) {
+      return null;
     }
 
-    const successPercent = beatmap.passcount / Math.max(1, beatmap.playcount);
+    const title = ratings != null ? 'Ratings & Activity' : 'Activity';
 
     return (
-      <div className='beatmapset-header-v2__rating-block'>
-        <div className='beatmapset-header-v2__rating-label'>{trans('beatmapsets.show.info.success-rate')}</div>
-        <div
-          className='beatmapset-header-v2__rating-values'
-          title={transChoice('beatmapsets.show.info.success_rate_plays', beatmap.playcount, {
-            passes: formatNumber(beatmap.passcount),
-          })}
-        >
-          <span>{formatNumber(beatmap.passcount)}/{formatNumber(beatmap.playcount)}</span>
-          <span>{formatNumber(successPercent, 2, { style: 'percent' })}</span>
-        </div>
-        {this.renderBar(successPercent, 'rating')}
-      </div>
-    );
-  }
-
-  // A count as the design's number block: its label over the number (three fit side by side).
-  private renderCount(label: string, count: number) {
-    return (
-      <div className='beatmapset-header-v2__count'>
-        <div className='beatmapset-header-v2__count-label'>{label}</div>
-        <div className='beatmapset-header-v2__count-value'>{formatNumber(count)}</div>
-      </div>
+      <section className='beatmapset-header-v2__section beatmapset-header-v2__ratings'>
+        <h2 className='beatmapset-header-v2__section-title'>{title}</h2>
+        {playCounts}
+        {successRate}
+        {ratings}
+        {favourites}
+      </section>
     );
   }
 
@@ -188,4 +252,39 @@ export default class Stats extends React.Component<Props> {
       </div>
     );
   };
+
+  private renderSuccessRate() {
+    const beatmap = this.props.controller.currentBeatmap;
+
+    if (beatmap.playcount === 0) {
+      return null;
+    }
+
+    const successPercent = beatmap.passcount / Math.max(1, beatmap.playcount);
+
+    return (
+      <div className='beatmapset-header-v2__rating-block'>
+        <div className='beatmapset-header-v2__rating-header'>
+          <span className='beatmapset-header-v2__rating-label'>{trans('beatmapsets.show.info.success-rate')}</span>
+          <span
+            className='beatmapset-header-v2__rating-meta'
+            title={transChoice('beatmapsets.show.info.success_rate_plays', beatmap.playcount, {
+              passes: formatNumber(beatmap.passcount),
+            })}
+          >
+            {formatNumber(successPercent, 2, { style: 'percent' })}
+          </span>
+        </div>
+        <div
+          className='beatmapset-header-v2__rating-values'
+          title={transChoice('beatmapsets.show.info.success_rate_plays', beatmap.playcount, {
+            passes: formatNumber(beatmap.passcount),
+          })}
+        >
+          <span>{formatNumber(beatmap.passcount)} / {formatNumber(beatmap.playcount)}</span>
+        </div>
+        {this.renderBar(successPercent, 'rating')}
+      </div>
+    );
+  }
 }

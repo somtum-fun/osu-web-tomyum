@@ -208,6 +208,51 @@
 @include('panel.admin._connections')
 </div>
 
+@php
+    $clientUnlockRow = App\Libraries\TomYumClientUnlock::forUser($target);
+    $clientUnlockedEffective = App\Libraries\TomYumClientUnlock::isUnlocked($target);
+@endphp
+<div class="tomyum-panel__card" id="client-unlock">
+    <h2>
+        <i class="fas fa-unlock-alt"></i>Custom client unlock ("Bootloader Unlock")
+        @if ($clientUnlockedEffective)
+            <span class="tomyum-panel__pill">{{ $clientUnlockRow === null ? 'unlocked (server whitelist)' : 'unlocked' }}</span>
+        @elseif ($clientUnlockRow !== null && $clientUnlockRow->status === 'pending')
+            <span class="tomyum-panel__badge">PENDING</span>
+        @elseif ($clientUnlockRow !== null)
+            <span class="tomyum-panel__pill tomyum-panel__pill--bad">{{ App\Libraries\TomYumClientUnlock::STATUSES[$clientUnlockRow->status] ?? $clientUnlockRow->status }}</span>
+        @else
+            <span class="tomyum-panel__badge">Locked (official client only)</span>
+        @endif
+    </h2>
+    <p class="tomyum-panel__hint">
+        Admin override: directly unlock, require a liveplay, or revoke custom osu!lazer client access for {{ $target->username }}
+        (official 4 modes only, mandatory replay; players on the anti-cheat whitelist above also qualify automatically unless revoked or pending liveplay).
+        <a href="{{ route('panel.admin.client-unlocks.index') }}">Open full Client Unlocks queue &amp; Partner Clients &rarr;</a>
+    </p>
+    <form method="POST" action="{{ route('panel.admin.client-unlocks.update', ['user' => $userId]) }}" class="tomyum-panel__row" style="align-items: flex-end; flex-wrap: wrap; gap: 10px">
+        @csrf
+        <input type="hidden" name="from" value="user">
+        <label class="input-container tomyum-panel__field" style="flex: 0 1 200px">
+            <span class="input-container__label">Client name</span>
+            <input class="input-text" type="text" name="client_name" value="{{ $clientUnlockRow->client_name ?? 'Morasooma' }}" maxlength="64">
+        </label>
+        <label class="input-container tomyum-panel__field" style="flex: 1 1 260px">
+            <span class="input-container__label">Staff note (shown to player)</span>
+            <input class="input-text" type="text" name="staff_note" value="{{ $clientUnlockRow->staff_note ?? '' }}" placeholder="Optional note / liveplay reason…" maxlength="1500">
+        </label>
+        <button class="btn-osu-big btn-osu-big--rounded-small" type="submit" name="status" value="approved">
+            <i class="fas fa-lock-open"></i>Unlock custom client
+        </button>
+        <button class="btn-osu-big btn-osu-big--rounded-small btn-osu-big--panel-secondary" type="submit" name="status" value="liveplay_required">
+            <i class="fas fa-video"></i>Require liveplay
+        </button>
+        <button class="btn-osu-big btn-osu-big--rounded-small btn-osu-big--panel-secondary tomyum-panel__danger-text" type="submit" name="status" value="revoked">
+            <i class="fas fa-lock"></i>Revoke / Lock
+        </button>
+    </form>
+</div>
+
 <div class="tomyum-panel__card" id="devices">
     <h2><i class="fas fa-desktop"></i>Devices (hardware fingerprint)</h2>
     <p class="tomyum-panel__hint">

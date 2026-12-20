@@ -3,6 +3,7 @@
 
 import BlockButton from 'components/block-button';
 import FriendButton from 'components/friend-button';
+import { CustomRulesetIcon } from 'components/tomyum-custom-ruleset-tabs';
 import Reportable from 'interfaces/reportable';
 import UserJson from 'interfaces/user-json';
 import { route } from 'laroute';
@@ -367,6 +368,18 @@ export class UserCard extends React.PureComponent<Props, State> {
   );
 
   private renderRuleset() {
+    if (this.user.default_custom_ruleset != null) {
+      const { icon, name, variant } = this.user.default_custom_ruleset;
+      const suffix = variant === 'relax' ? ' Relax' : (variant === 'autopilot' ? ' Autopilot' : '');
+      const label = `${name}${suffix}`;
+
+      return (
+        <span className='player-card__ruleset' title={label}>
+          <CustomRulesetIcon icon={icon} name={label} />
+        </span>
+      );
+    }
+
     if (this.user.playmode == null) return null;
 
     return (

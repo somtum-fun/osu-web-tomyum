@@ -10,7 +10,7 @@
             return $entry->githubUser->displayUsername().' (GitHub)';
         }
 
-        return $entry->tomyumUser?->username ?? $entry->tomyum_author;
+        return $entry->tomyumUser?->username ?? $entry->tomyumAuthor()?->displayUsername();
     };
 @endphp
 @extends('master', ['titlePrepend' => "Changelog: {$streamName} {$build->version}"])

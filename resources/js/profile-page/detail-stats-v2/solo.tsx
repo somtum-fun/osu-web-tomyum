@@ -36,7 +36,7 @@ export default class Solo extends React.PureComponent<Props> {
             <Rank modifiers='rank-small' stats={user.statistics} type='country' />
           </div>
           <div className='profile-detail-stats-card__values profile-detail-stats-card__values--row'>
-            <Pp stats={user.statistics} />
+            {this.props.controller.showsPp && <Pp stats={user.statistics} />}
             <MedalsCount userAchievements={user.user_achievements} />
           </div>
         </div>

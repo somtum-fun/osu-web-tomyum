@@ -246,9 +246,21 @@ class ChangelogEntry extends Model
             return null;
         }
 
+        $authorUrl = null;
+        if ($name !== null && str_contains($name, '|')) {
+            [$maybeName, $maybeUrl] = explode('|', $name, 2);
+            $maybeName = presence(trim($maybeName));
+            $maybeUrl = presence(trim($maybeUrl));
+            if ($maybeName !== null && $maybeUrl !== null && preg_match('#^https?://#i', $maybeUrl) === 1 && filter_var($maybeUrl, FILTER_VALIDATE_URL) !== false) {
+                $name = $maybeName;
+                $authorUrl = $maybeUrl;
+            }
+        }
+
         $githubUser = new GithubUser(['user_id' => $userId]);
         $githubUser->setRelation('user', $userId === null ? null : $this->tomyumUser);
         $githubUser->tomyumName = $name;
+        $githubUser->tomyumUrl = $authorUrl;
 
         return $githubUser;
     }

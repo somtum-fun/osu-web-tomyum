@@ -26,6 +26,12 @@ class TomYumRankChanges
         return static::fromHistory('tomyum_variant_rank_history', ['ruleset_id' => $rulesetId, 'variant' => $variant], $userIds);
     }
 
+    /** @return array<int, ?int> user id => change, for a custom ruleset's pp board (tomyum:custom-ruleset-ranks). */
+    public static function forCustomRuleset(int $rulesetId, string $variant, array $userIds): array
+    {
+        return static::fromHistory('tomyum_custom_ruleset_rank_history', ['ruleset_id' => $rulesetId, 'variant' => $variant], $userIds);
+    }
+
     /** User ids in a variant board's order, as the rankings page has it (RankingController, pp). */
     public static function variantBoard(string $mode, string $variant): array
     {

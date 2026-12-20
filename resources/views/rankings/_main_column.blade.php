@@ -12,7 +12,8 @@
 @if ($object instanceof App\Models\Country)
     <a
         class="ranking-page-table-main"
-        href="{{ route('rankings', [
+        {{-- TomYum: a custom ruleset's rankings link to its own country board ($countryUrlFn). --}}
+        href="{{ isset($countryUrlFn) ? $countryUrlFn($object->acronym) : route('rankings', [
             'mode' => $params['mode'],
             'type' => 'global',
             'country' => $object->acronym,
@@ -50,7 +51,7 @@
         <span class="ranking-page-table-main__flag">
             <a
                 class="u-contents"
-                href="{{ route('rankings', [
+                href="{{ isset($countryUrlFn) ? $countryUrlFn($country->acronym) : route('rankings', [
                     'mode' => $params['mode'],
                     'sort' => $params['sort'],
                     'type' => $params['type'],
@@ -79,7 +80,8 @@
             data-tooltip-position="right center"
             data-user-id="{{ $object->getKey() }}"
             {{-- TomYum: from a Relax/Autopilot ranking, the profile opens on that mode (osurx, osuap, ...). --}}
-            href="{{ route('users.show', ['user' => $object->getKey(), 'mode' => isset(App\Http\Controllers\RankingController::TOMYUM_VARIANTS[$params['mode']][$params['variant'] ?? '']) ? $params['mode'].$params['variant'] : $params['mode']]) }}"
+            {{-- TomYum: a custom ruleset's rankings pass the profile on that ruleset ($userUrl). --}}
+            href="{{ $userUrl ?? route('users.show', ['user' => $object->getKey(), 'mode' => isset(App\Http\Controllers\RankingController::TOMYUM_VARIANTS[$params['mode']][$params['variant'] ?? '']) ? $params['mode'].$params['variant'] : $params['mode']]) }}"
         >
             @if ($showAvatar ?? false)
                 <span class="ranking-page-table-main__flag">

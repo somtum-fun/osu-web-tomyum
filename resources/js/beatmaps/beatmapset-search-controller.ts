@@ -15,7 +15,8 @@ import { updateHistory, currentUrl } from 'utils/turbolinks';
 import { updateQueryString } from 'utils/url';
 
 
-const expandFilters: FilterKey[] = ['genre', 'language', 'extra', 'rank', 'played'];
+const expandFilters: FilterKey[] = ['ai', 'extra', 'genre', 'language', 'nsfw', 'played', 'rank'];
+const resettableFilters: FilterKey[] = ['ai', 'extra', 'general', 'genre', 'language', 'mode', 'nsfw', 'played', 'query', 'rank', 'status'];
 
 export interface SearchStatus {
   error?: any;
@@ -50,12 +51,22 @@ export class BeatmapsetSearchController {
   }
 
   @computed
+  get activeAdvancedFilterCount() {
+    return expandFilters.filter((key) => this.filters[key] != null).length;
+  }
+
+  @computed
   get currentBeatmapsetIds() {
     return [...this.currentResultSet.beatmapsetIds];
   }
 
   get error() {
     return this.searchStatus.error;
+  }
+
+  @computed
+  get hasActiveFilters() {
+    return resettableFilters.some((key) => this.filters[key] != null);
   }
 
   @computed
@@ -117,6 +128,13 @@ export class BeatmapsetSearchController {
   }
 
   @action
+  resetFilters() {
+    for (const key of resettableFilters) {
+      this.filters.update(key, null);
+    }
+  }
+
+  @action
   restoreTurbolinks() {
     this.restoreStateFromUrl();
     this.search(0, true);
@@ -150,6 +168,11 @@ export class BeatmapsetSearchController {
       this.searchStatus = { error, from, restore, state: 'completed' };
       this.currentResultSet = this.beatmapsetSearch.getResultSet(this.filters);
     });
+  }
+
+  @action
+  toggleExpanded() {
+    this.isExpanded = !this.isExpanded;
   }
 
   @action

@@ -1,5 +1,9 @@
 <?php
 
+// Note: TomYum's osu!store & supporter checkout uses payments-service-tomyum (Stripe, TON / USDT on TON,
+// and TrueMoney) configured in config/tomyum.php via TOMYUM_STORE_ENABLED, TOMYUM_PAYMENTS_URL, and
+// TOMYUM_STORE_PROVIDERS rather than upstream PayPal/Xsolla.
+
 return [
     'running_cost' => (int) presence(env('OSU_RUNNING_COST'), 3141592), // arbritary default >_>
     'sandbox' => get_bool(env('PAYMENT_SANDBOX')) ?? false,

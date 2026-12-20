@@ -46,6 +46,8 @@ interface UserExtendedAdditionalAttributes {
   tomyum_lastfm?: boolean;
   // TomYum: linked accounts they show on their profile (account settings).
   tomyum_connections?: { kind: 'discord' | 'lastfm' | 'osu_bancho'; name: string; url: string }[];
+  // TomYum: staff-only Admin / GMT user panel links when the viewer has access.
+  tomyum_staff_urls?: { admin?: string; gmt?: string };
   playmode: Ruleset;
   playstyle: string[];
   post_count: number;

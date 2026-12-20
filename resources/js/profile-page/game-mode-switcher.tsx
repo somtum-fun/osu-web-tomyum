@@ -2,6 +2,7 @@
 // See the LICENCE file in the repository root for full licence text.
 
 import PlaymodeTabs from 'components/playmode-tabs';
+import CustomRulesetTabs from 'components/tomyum-custom-ruleset-tabs';
 import StringWithComponent from 'components/string-with-component';
 import Ruleset, { rulesets } from 'interfaces/ruleset';
 import { route } from 'laroute';
@@ -32,24 +33,40 @@ export default class GameModeSwitcher extends React.Component<Props> {
     }
 
     const variants = this.renderVariants();
+    const defaultVariant = this.props.controller.state.user.tomyum_default_variant ?? null;
+    const defaultCustomSlug = defaultVariant == null
+      ? null
+      : (this.props.controller.customRulesets.find((r) => r.slug === defaultVariant.split(':')[0])?.slug ?? null);
 
     return (
       <>
-        {this.renderSetDefault()}
+        {this.renderSetDefault(defaultCustomSlug)}
         {/* TomYum: the Relax/Autopilot pills sit with the mode icons, on their left: one pinned group (the
             icons are pinned to the right on their own otherwise, and would overlap anything next to them).
             On phones a group with pills takes its own line under the "info" menu (game-mode--variants). */}
         <div className={variants == null ? 'game-mode' : 'game-mode game-mode--variants'}>
           {variants}
           <PlaymodeTabs
-            currentMode={this.props.controller.currentMode}
-            defaultMode={this.props.controller.state.user.playmode}
+            // TomYum: on a custom ruleset's profile none of osu!'s modes is the one shown.
+            currentMode={this.props.controller.customRuleset == null ? this.props.controller.currentMode : ('' as Ruleset)}
+            defaultMode={defaultCustomSlug == null ? this.props.controller.state.user.playmode : undefined}
             entries={rulesets.map((mode) => ({
               disabled: false,
               href: route('users.show', { mode, user: this.props.controller.state.user.id }),
               mode,
             }))}
             modifiers='inline'
+            // TomYum: custom lazer rulesets: the one shown, the others in "…".
+            append={
+              <CustomRulesetTabs
+                current={this.props.controller.customRuleset?.slug ?? null}
+                defaultSlug={defaultCustomSlug}
+                entries={this.props.controller.customRulesets.map((ruleset) => ({
+                  ...ruleset,
+                  href: route('users.show', { mode: ruleset.slug, user: this.props.controller.state.user.id }),
+                }))}
+              />
+            }
           />
         </div>
       </>
@@ -60,6 +77,43 @@ export default class GameModeSwitcher extends React.Component<Props> {
   // Each pill also carries a star you can click (your own profile only) to pin that mode as a
   // favourite; favourites get a gold border so other players see which modes a user cares about.
   private renderVariants() {
+    // TomYum: a custom ruleset's profile has its own Vanilla / Relax / Autopilot (by query: ?variant=).
+    const custom = this.props.controller.customRuleset;
+    if (custom != null) {
+      const user = this.props.controller.state.user.id;
+
+      return (
+        <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {[['Vanilla', 'vanilla'], ['Relax', 'relax'], ['Autopilot', 'autopilot']]
+            .filter(([, variant]) => this.props.controller.customRulesets.find((r) => r.slug === custom.slug)?.variants?.includes(variant as 'vanilla') ?? true)
+            .map(([label, variant]) => {
+              const active = this.props.controller.customVariant === variant;
+              const href = route('users.show', { mode: custom.slug, user }) + (variant === 'vanilla' ? '' : `?variant=${variant}`);
+
+              return (
+                <a
+                  key={variant}
+                  href={href}
+                  style={{
+                    background: active ? 'hsl(var(--hsl-h1))' : 'hsl(var(--hsl-b4))',
+                    borderRadius: 999,
+                    color: active ? 'hsl(var(--hsl-b6))' : 'hsl(var(--hsl-c1))',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    lineHeight: '20px',
+                    padding: '1px 10px',
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {label}
+                </a>
+              );
+            })}
+        </div>
+      );
+    }
+
     const mode = this.props.controller.currentMode;
     const variants: Partial<Record<Ruleset, [string, string, string][]>> = {
       fruits: [['RX', 'fruitsrx', 'Relax']],
@@ -144,13 +198,51 @@ export default class GameModeSwitcher extends React.Component<Props> {
       .fail(onErrorWithCallback(() => this.toggleFavourite(mode)));
   };
 
-  private renderSetDefault() {
+  private renderSetDefault(defaultCustomSlug: string | null) {
     const { controller } = this.props;
-    // TomYum: Relax/Autopilot can be the default too.
-    const isDefault = controller.state.user.playmode === controller.currentMode
-      && (controller.state.user.tomyum_default_variant ?? null) === controller.variant;
+    const defaultVariant = controller.state.user.tomyum_default_variant ?? null;
 
-    if (!controller.withEdit || isDefault) {
+    if (!controller.withEdit) {
+      return null;
+    }
+
+    if (controller.customRuleset != null) {
+      const expected = controller.customVariant === 'vanilla'
+        ? controller.customRuleset.slug
+        : `${controller.customRuleset.slug}:${controller.customVariant}`;
+      if (defaultVariant === expected) {
+        return null;
+      }
+
+      const customVariantTitle = controller.customVariant === 'vanilla'
+        ? ''
+        : ` ${controller.customVariant === 'autopilot' ? 'Autopilot' : 'Relax'}`;
+
+      return (
+        <div className='profile-page-button'>
+          <button
+            className='profile-page-button__button'
+            disabled={this.settingDefault}
+            onClick={this.setDefault}
+            type='button'
+          >
+            <StringWithComponent
+              mappings={{
+                mode: <strong>{controller.customRuleset.name}{customVariantTitle}</strong>,
+              }}
+              pattern={trans('users.show.edit.default_playmode.set')}
+            />
+          </button>
+        </div>
+      );
+    }
+
+    // TomYum: Relax/Autopilot can be the default too.
+    const isDefault = defaultCustomSlug == null
+      && controller.state.user.playmode === controller.currentMode
+      && defaultVariant === controller.variant;
+
+    if (isDefault) {
       return null;
     }
 

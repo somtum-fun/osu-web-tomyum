@@ -187,6 +187,8 @@ class ScoresController extends BaseController
         $request = \Request::instance();
         // TomYum: a custom ruleset's play submits only when enabled and on the DLL staff pinned.
         $playRulesetId = (int) ($playlistItem->freestyle ? $request->input('ruleset_id', $playlistItem->ruleset_id) : $playlistItem->ruleset_id);
+        \App\Libraries\TomYumClientUnlock::assertMayPlay($request, $user, $playRulesetId);
+        \App\Libraries\TomYumCustomRulesets::refuseAnyUnpinnedLoaded($request->input('custom_rulesets'));
         if (\App\Libraries\TomYumCustomRulesets::isCustomId($playRulesetId)) {
             $customRuleset = \App\Libraries\TomYumCustomRulesets::find($playRulesetId);
             if ($customRuleset === null) {
@@ -245,6 +247,11 @@ class ScoresController extends BaseController
             }
 
             $score->queueForProcessing();
+
+            if ($score->passed && $score->ranked && \App\Libraries\TomYumCustomRulesets::isCustomId($score->ruleset_id)) {
+                \App\Libraries\TomYumCustomRulesetScores::rankingsChanged((int) $score->ruleset_id);
+                dispatch(new \App\Jobs\TomYumCustomRulesetPp($score->getKey()));
+            }
         }
 
         return json_item(

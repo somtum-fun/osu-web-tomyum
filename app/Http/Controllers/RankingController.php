@@ -218,6 +218,28 @@ class RankingController extends Controller
     public function index(?string $mode = null, ?string $type = null, ?string $sort = null)
     {
         $rawParams = \Request::instance()->query->all();
+        if ($mode !== null && ($customRuleset = \App\Libraries\TomYumCustomRulesets::findBySlug($mode)) !== null) {
+            if (!is_api_request()) {
+                return ujs_redirect(route('rankings.custom-rulesets', [
+                    'slug' => $customRuleset->slug,
+                    ...array_intersect_key($rawParams, ['country' => 1, 'variant' => 1]),
+                    ...($type === 'score' ? ['type' => 'score'] : []),
+                ]));
+            }
+            abort_unless(in_array($type, ['score', 'performance', 'global'], true), 404, 'custom rulesets have performance and score rankings only');
+            $country = presence(get_string($rawParams['country'] ?? null));
+            $country = $country !== null && preg_match('/^[A-Za-z]{2}$/', $country) === 1 ? strtoupper($country) : null;
+            $cursor = $rawParams['cursor'] ?? null;
+            $page = max(1, min(200, get_int(is_array($cursor) ? ($cursor['page'] ?? null) : null) ?? get_int($rawParams['page'] ?? null) ?? 1));
+
+            return \App\Libraries\TomYumCustomRulesetScores::apiRankings(
+                $customRuleset,
+                $country,
+                $page,
+                \App\Libraries\TomYumCustomRulesets::variant(get_string($rawParams['variant'] ?? null)),
+                \App\Libraries\TomYumCustomRulesetScores::sort($type === 'score' ? 'score' : 'performance', $customRuleset),
+            );
+        }
         // TomYum: lazer asks for Relax/Autopilot rankings with its mode (osurx, ...), the website with variant.
         if (($lazerVariant = \App\Libraries\TomYumModeScores::variant($mode)) !== null) {
             $rawParams['variant'] = substr($mode, strlen($lazerVariant[0]));
@@ -227,6 +249,14 @@ class RankingController extends Controller
         $params = compact('mode', 'sort', 'type');
 
         if ($mode === null) {
+            if (!is_api_request() && ($defaultCustom = \App\Libraries\TomYumModeScores::defaultCustomRuleset(\Auth::user())) !== null) {
+                return ujs_redirect(route('rankings.custom-rulesets', array_filter([
+                    'slug' => $defaultCustom[0]->slug,
+                    'type' => $type === 'score' ? 'score' : null,
+                    'variant' => $defaultCustom[1] === 'vanilla' ? null : $defaultCustom[1],
+                ])));
+            }
+
             return ujs_redirect(route('rankings', [
                 ...$rawParams,
                 ...$params,

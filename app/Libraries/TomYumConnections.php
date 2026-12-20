@@ -231,11 +231,21 @@ class TomYumConnections
         ];
 
         $osu = $rows['osu_bancho'] ?? null;
-        if ($osu !== null && $recheck && ($osu->checked_at === null || Carbon::parse($osu->checked_at)->lt(Carbon::now()->subHours(static::RECHECK_HOURS)))) {
+        $existingOsuData = $osu === null ? [] : (json_decode($osu->data ?? 'null', true) ?? []);
+        if (
+            $osu !== null
+            && $recheck
+            && (
+                $osu->checked_at === null
+                || Carbon::parse($osu->checked_at)->lt(Carbon::now()->subHours(static::RECHECK_HOURS))
+                || (!array_key_exists('join_date', $existingOsuData) && empty($existingOsuData['restricted']))
+            )
+        ) {
             $osu = static::recheckOsu($osu) ?? $osu;
         }
         $data = $osu === null ? [] : (json_decode($osu->data ?? 'null', true) ?? []);
         $restrictedAt = isset($data['restriction_seen_at']) ? Carbon::parse($data['restriction_seen_at']) : null;
+        $joinDate = isset($data['join_date']) && is_string($data['join_date']) ? Carbon::parse($data['join_date']) : null;
 
         return [
             'discord' => $discord,
@@ -243,6 +253,8 @@ class TomYumConnections
                 'linked' => $osu !== null,
                 'id' => $osu?->external_id === null ? null : (int) $osu->external_id,
                 'name' => $osu?->display_name,
+                'join_date' => $joinDate?->toIso8601String(),
+                'age_months' => $joinDate === null ? null : (int) floor($joinDate->diffInMonths(Carbon::now())),
                 'restricted' => (bool) ($data['restricted'] ?? false),
                 'restricted_at' => $restrictedAt?->toIso8601String(),
                 'restricted_recently' => $restrictedAt !== null && $restrictedAt->gt(Carbon::now()->subDays(static::RESTRICTION_DAYS)),
@@ -298,6 +310,9 @@ class TomYumConnections
         }
 
         return [
+            'join_date' => isset($profile['join_date']) && is_string($profile['join_date'])
+                ? $profile['join_date']
+                : ($previous['join_date'] ?? null),
             'restricted' => $restricted,
             'restriction_seen_at' => $restricted ? $now->toIso8601String() : ($previous['restriction_seen_at'] ?? null),
             'recent_infringements' => $infringements,

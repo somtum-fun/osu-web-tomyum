@@ -12,9 +12,9 @@ use Illuminate\Database\QueryException;
 use Request;
 
 /**
- * TomYum: admin panel, custom lazer rulesets (TomYumCustomRulesets). Lists rulesets.info's rulesets; enabling one pins
- * its current release (URL, SHA-256, size), and "Pin again" moves it to a newer release. Disabled ones keep their id
- * and their scores, but no new play submits.
+ * TomYum: admin panel, custom osu!lazer rulesets (TomYumCustomRulesets). Lists rulesets.info's rulesets; enabling one
+ * pins its current release (URL, SHA-256, size), and "Pin again" moves it to a newer release. Disabled ones keep their
+ * id and their scores, but no new play submits.
  */
 class RulesetsController extends Controller
 {
@@ -55,7 +55,7 @@ class RulesetsController extends Controller
         }
         $this->staffLog('ruleset.pin', $ruleset->id, "Custom ruleset {$ruleset->name} ({$ruleset->slug}, id {$ruleset->id}) pinned to ".($ruleset->version ?? 'its current file')." (sha256 ".substr($ruleset->sha256, 0, 12).'…).', $ruleset->version);
 
-        return $this->back('success', "{$ruleset->name} is on, pinned to ".($ruleset->version ?? 'its current file').'. TumThai players can install it in Settings.');
+        return $this->back('success', "{$ruleset->name} is on, pinned to ".($ruleset->version ?? 'its current file').'.');
     }
 
     public function disable(string $slug)
@@ -67,6 +67,21 @@ class RulesetsController extends Controller
         $this->staffLog('ruleset.disable', $ruleset->id, "Custom ruleset {$ruleset->name} ({$ruleset->slug}) turned off.");
 
         return $this->back('success', "{$ruleset->name} is off: no new plays submit. Its scores stay.");
+    }
+
+    /** How the ruleset's players are ranked: by Pla-ra's pp, or by ranked score (its pp is kept, not shown). */
+    public function ranking(string $slug)
+    {
+        $ranking = Request::input('ranking') === 'score' ? 'score' : 'pp';
+        $ruleset = TomYumCustomRulesets::setRanking($slug, $ranking);
+        if ($ruleset === null) {
+            return $this->back('error', 'That ruleset isn\'t one of ours.');
+        }
+        $this->staffLog('ruleset.ranking', $ruleset->id, "Custom ruleset {$ruleset->name} ({$ruleset->slug}) ranked by ".($ranking === 'pp' ? 'pp (Pla-ra)' : 'ranked score').'.');
+
+        return $this->back('success', $ranking === 'pp'
+            ? "{$ruleset->name} is ranked by pp (Pla-ra's) now."
+            : "{$ruleset->name} is ranked by ranked score now. Pla-ra keeps working out pp, so switching back is instant.");
     }
 
     private function back(string $type, string $message)

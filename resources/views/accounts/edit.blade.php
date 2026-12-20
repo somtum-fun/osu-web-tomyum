@@ -185,6 +185,8 @@
 
         @include('accounts._edit_connections')
 
+        @include('accounts._edit_client_unlock')
+
         @include('accounts._edit_lastfm')
     </div>
 @endsection

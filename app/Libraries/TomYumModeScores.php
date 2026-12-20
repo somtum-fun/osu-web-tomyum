@@ -60,22 +60,69 @@ class TomYumModeScores
     }
 
     /**
-     * The Relax/Autopilot mode a player picked as their default (osurx, ...), or null for vanilla.
-     * It only counts while its ruleset is still their default ruleset.
+     * Parses a custom ruleset default/favorite key ("sentakki", "tau:relax", "fpsosu:autopilot") into
+     * [TomYumCustomRuleset, variant], or null when it doesn't name an enabled custom ruleset and supported board.
+     *
+     * @return array{0: \App\Models\TomYumCustomRuleset, 1: string}|null
+     */
+    public static function parseDefaultCustom(mixed $value): ?array
+    {
+        if (!is_string($value) || $value === '') {
+            return null;
+        }
+        $parts = explode(':', $value, 2);
+        $custom = TomYumCustomRulesets::findBySlug($parts[0]);
+        if ($custom === null) {
+            return null;
+        }
+        $variant = $parts[1] ?? 'vanilla';
+        if (!in_array($variant, ['vanilla', 'relax', 'autopilot'], true)) {
+            return null;
+        }
+        if ($variant !== 'vanilla' && !in_array($variant, TomYumCustomRulesets::variants($custom), true)) {
+            return null;
+        }
+
+        return [$custom, $variant];
+    }
+
+    /**
+     * The custom ruleset (and its board: vanilla, relax, autopilot) a player picked as their default mode, or null.
+     *
+     * @return array{0: \App\Models\TomYumCustomRuleset, 1: string}|null
+     */
+    public static function defaultCustomRuleset(?User $user): ?array
+    {
+        return $user === null ? null : static::parseDefaultCustom($user->userProfileCustomization?->tomyum_default_variant);
+    }
+
+    /**
+     * The Relax/Autopilot variant ("osurx", ...) or custom ruleset ("osuspace", "tau:relax", ...) a player picked as
+     * their default mode, or null for vanilla osu!/taiko/fruits/mania.
      */
     public static function defaultVariant(User $user): ?string
     {
         $name = $user->userProfileCustomization?->tomyum_default_variant;
+        if ($name === null) {
+            return null;
+        }
+        if ((static::MODES[$name][0] ?? null) === $user->playmode) {
+            return $name;
+        }
+        if (($custom = static::parseDefaultCustom($name)) !== null) {
+            return $custom[1] === 'vanilla' ? $custom[0]->slug : "{$custom[0]->slug}:{$custom[1]}";
+        }
 
-        return $name !== null && (static::MODES[$name][0] ?? null) === $user->playmode ? $name : null;
+        return null;
     }
 
-    /** Whether <paramref name="name"/> names something a player can star: a ruleset, or a Relax/Autopilot variant. */
+    /** Whether <paramref name="name"/> names something a player can star: a ruleset, RX/AP variant, or enabled custom ruleset. */
     public static function isFavoritableMode(mixed $name): bool
     {
         return is_string($name) && (
             in_array($name, ['osu', 'taiko', 'fruits', 'mania'], true)
             || isset(static::MODES[$name])
+            || static::parseDefaultCustom($name) !== null
         );
     }
 

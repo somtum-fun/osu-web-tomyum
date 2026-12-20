@@ -16,6 +16,8 @@ import RankCount from './rank-count';
 import Stats from './stats';
 
 interface Props {
+  custom?: boolean;
+  showPp?: boolean;
   user: Controller['state']['user'];
 }
 
@@ -48,7 +50,7 @@ export default class DetailStats extends React.PureComponent<Props> {
           <div className='profile-detail-stats__chart-numbers'>
             <div className='profile-detail-stats__values profile-detail-stats__values--grid'>
               <MedalsCount userAchievements={user.user_achievements} />
-              <Pp stats={user.statistics} />
+              {this.props.showPp !== false && <Pp stats={user.statistics} />}
               <PlayTime stats={user.statistics} />
             </div>
             <div className='profile-detail-stats__values'>
@@ -59,7 +61,7 @@ export default class DetailStats extends React.PureComponent<Props> {
 
         <div className='profile-detail-stats__separator' />
 
-        <Stats stats={user.statistics} />
+        <Stats custom={this.props.custom} stats={user.statistics} />
       </div>
     );
   }

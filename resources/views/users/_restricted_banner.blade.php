@@ -2,11 +2,20 @@
     Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the GNU Affero General Public License v3.0.
     See the LICENCE file in the repository root for full licence text.
 --}}
-@if (auth()->check() && auth()->user()->isAdmin() && $user->isRestricted())
+@if (auth()->check() && (App\Http\Controllers\Panel\Controller::canUseAdmin(auth()->user()) || App\Http\Controllers\Panel\Controller::canUseGmt(auth()->user())) && $user->isRestricted())
+    @php
+        $staffLinks = [];
+        if (App\Http\Controllers\Panel\Controller::canUseAdmin(auth()->user())) {
+            $staffLinks[] = link_to(route('panel.admin.users.show', ['user' => $user->getKey()]), 'Open in Admin panel');
+        }
+        if (App\Http\Controllers\Panel\Controller::canUseGmt(auth()->user())) {
+            $staffLinks[] = link_to(route('panel.gmt.users.show', ['user' => $user->getKey()]), 'Open in GMT panel');
+        }
+    @endphp
     @include('objects._notification_banner', [
         'type' => 'warning',
         'title' => osu_trans('admin.users.restricted_banner.title'),
-        'message' => osu_trans('admin.users.restricted_banner.message'),
+        'message' => e(osu_trans('admin.users.restricted_banner.message')).' · '.implode(' · ', $staffLinks),
     ])
 @endif
 {{-- TomYum: on their own profile, a restricted player sees when they can appeal (TomYumAppeals). --}}

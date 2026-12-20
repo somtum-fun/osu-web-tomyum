@@ -254,11 +254,15 @@ class AccountController extends Controller
             'user_notify:bool',
         ]);
 
-        // TomYum: a Relax/Autopilot mode (osurx, ...) as the default: its ruleset, plus the variant.
+        // TomYum: a Relax/Autopilot mode (osurx, ...) or enabled custom ruleset (osuspace, tau:relax, ...) as the default.
         $defaultVariant = null;
         if (isset($userParams['playmode']) && ($variant = \App\Libraries\TomYumModeScores::variant($userParams['playmode'])) !== null) {
             $defaultVariant = $userParams['playmode'];
             $userParams['playmode'] = $variant[0];
+        } elseif (isset($userParams['playmode']) && ($customDefault = \App\Libraries\TomYumModeScores::parseDefaultCustom($userParams['playmode'])) !== null) {
+            [$customRuleset, $customVariant] = $customDefault;
+            $defaultVariant = $customVariant === 'vanilla' ? $customRuleset->slug : "{$customRuleset->slug}:{$customVariant}";
+            $userParams['playmode'] = 'osu';
         }
 
         if (isset($userParams['playmode']) && !Beatmap::isModeValid($userParams['playmode'])) {

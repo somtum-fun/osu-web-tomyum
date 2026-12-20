@@ -3,45 +3,61 @@
 
 .beatmapset-info {
   @_top: beatmapset-info;
-  @min-height: 200px;
-  @max-height: 300px;
-  @box-margin--top: 15px;
 
-  font-size: @font-size--normal;
-
+  background-color: hsl(var(--hsl-b5));
   display: grid;
-  gap: 20px;
-
-  padding: 10px @gutter-beatmapset 0;
-  background-color: hsl(var(--hsl-b4));
+  font-size: @font-size--normal;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 @gutter-v2 16px;
   -webkit-overflow-scrolling: touch;
 
   @media @desktop {
-    padding: 15px @gutter-beatmapset-desktop 0;
-    grid-template-columns: 1fr 175px @beatmapset-float-box-width;
+    padding: 0 @gutter-v2-desktop 20px;
   }
 
-  // TomYum: one card with the description now (the design proposal), on the page's darker colour.
-  background-color: hsl(var(--hsl-b5));
-  grid-template-columns: minmax(0, 1fr) !important;
-  padding: 20px @gutter-beatmapset 30px;
-
-  @media @desktop {
-    padding: 30px @gutter-beatmapset-desktop 40px;
+  &__box {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
   }
 
   &__box--description {
+    .default-box-shadow();
     background-color: hsl(var(--hsl-b4));
     border-radius: 10px;
-    box-shadow: 0 2px 6px hsla(0, 0%, 0%, 0.25);
-    max-height: none !important;
-    min-height: 0 !important;
-    // the same space above as under it (__box's padding-top, later in this file, took over the top)
-    padding: 25px 30px !important;
+    padding: 16px 20px;
+  }
+
+  &__box--empty {
+    padding: 10px 16px;
+  }
+
+  &__section-bar {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    margin-bottom: 10px;
+
+    .@{_top}__box--empty & {
+      margin-bottom: 0;
+    }
+  }
+
+  &__section-title {
+    color: hsl(var(--hsl-l1));
+    font-size: @font-size--title-small;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 1.25;
+    margin: 0;
   }
 
   &__description {
-    font-size: @font-size--normal;
+    font-size: @font-size--normal-2;
+    line-height: 1.5;
     min-width: 0;
 
     img {
@@ -51,49 +67,18 @@
 
   &__edit-buttons {
     display: flex;
-    gap: 5px;
-    opacity: 0;
-    position: absolute;
-    right: 10px;
-    top: 10px;
+    gap: 6px;
+    opacity: 0.72;
     transition: opacity 120ms;
 
-    .beatmapset-info__box:hover & {
+    .@{_top}__box:hover &,
+    &:focus-within {
       opacity: 1;
-    }
-
-    // Side by side in the corner (each was placed on its own in the same spot, the description's over the genre and language one).
-    .beatmapset-info__edit-button {
-      opacity: 1;
-      position: static;
-    }
-  }
-
-  &__box {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    padding-top: 10px;
-
-    @media @desktop {
-      min-height: @min-height;
-      max-height: @max-height;
     }
   }
 
   &__edit-button {
-    position: absolute;
-    top: 5px;
-    right: 0;
-
-    opacity: 0;
-    transition: opacity 120ms;
-    z-index: 1; // place above sibling elements
-
-    .@{_top}__box:hover & {
-      opacity: 1;
-    }
+    display: flex;
   }
 
   &__row {
@@ -113,20 +98,20 @@
 
   &__header {
     font-size: @font-size--title-small;
-    font-weight: bold;
     font-style: normal;
-    padding: 5px 0;
+    font-weight: bold;
     margin: 0;
+    padding: 5px 0;
 
     &--sticky {
-      position: sticky;
-      top: 0;
-      z-index: 1; // render above imagemaps
       background-image: linear-gradient(
         to top,
         hsla(var(--hsl-b4), 0),
         hsl(var(--hsl-b4)) 5px
       );
+      position: sticky;
+      top: 0;
+      z-index: 1;
     }
   }
 
@@ -138,18 +123,18 @@
     overflow-y: auto;
 
     &::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      width: 100%;
-      height: 10px;
       background-image: linear-gradient(
         to bottom,
         hsla(var(--hsl-b4), 0),
         hsl(var(--hsl-b4))
       );
+      bottom: 0;
+      content: "";
+      height: 10px;
+      left: 0;
       pointer-events: none;
+      position: absolute;
+      width: 100%;
     }
   }
 }
