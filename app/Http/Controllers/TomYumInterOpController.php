@@ -42,7 +42,7 @@ class TomYumInterOpController extends Controller
             'provider',
             'transaction_id',
         ], ['null_missing' => true]);
-        abort_unless(in_array($params['provider'], [Order::PROVIDER_STRIPE], true), 422, 'unknown provider');
+        abort_unless(in_array($params['provider'], [Order::PROVIDER_STRIPE, Order::PROVIDER_TON], true), 422, 'unknown provider');
         abort_unless(present($params['transaction_id']), 422, 'transaction_id is required');
 
         return DB::transaction(function () use ($params) {

@@ -39,8 +39,8 @@ class OrderCheckout
         }
 
         if ($this->order->getTotal() > 0) {
-            // TomYum: cards (Stripe) through payments-service, not PayPal or Xsolla.
-            return [Order::PROVIDER_STRIPE];
+            // TomYum: cards (Stripe) and direct TON / USDT (TON) crypto through payments-service.
+            return [Order::PROVIDER_STRIPE, Order::PROVIDER_TON];
         }
 
         return [Order::PROVIDER_FREE];

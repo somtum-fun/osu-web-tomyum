@@ -164,6 +164,27 @@ class HomeController extends Controller
             return ujs_redirect(route('store.products.index'));
         }
 
+        // TomYum: 2008-2015 legacy clients open /?p=beatmaplist, /?p=faq&n=5, /?p=profile&u=... on osu.<domain>.
+        $legacyPage = get_string(request()->query('p'));
+        if ($legacyPage !== null && in_array($legacyPage, [
+            'beatmaplist', 'playerranking', 'beatmap', 'song', 'profile', 'player',
+            'chart', 'pp', 'ranking', 'countryranking', 'download', 'changelog',
+            'forgot', 'forgot-email', 'faq', 'doyoureallywanttoaskpeppy', 'verify', 'register',
+        ], true)) {
+            if ($legacyPage === 'verify') {
+                return redirect()->route('client-verifications.legacy', request()->query());
+            }
+            if ($legacyPage === 'register') {
+                return redirect()->route('users.create.legacy', request()->query());
+            }
+            $appHost = (string) (parse_url((string) config('app.url'), PHP_URL_HOST) ?? request()->getHost());
+            $oldHost = str_starts_with($appHost, 'osu.') ? 'old.'.substr($appHost, 4) : 'old.'.$appHost;
+            $qs = request()->getQueryString();
+            $scheme = request()->isSecure() ? 'https' : 'http';
+
+            return redirect()->away("{$scheme}://{$oldHost}/".($qs !== null && $qs !== '' ? "?{$qs}" : ''));
+        }
+
         $newsLimit = Auth::check() ? NewsPost::DASHBOARD_LIMIT + 1 : NewsPost::LANDING_LIMIT;
         $news = NewsPost::default()->limit($newsLimit)->get();
 

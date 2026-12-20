@@ -15,6 +15,15 @@ class WikiRedirect implements WikiObject
     const CACHE_DURATION = 1 * 60 * 60;
     const CACHE_KEY = 'wiki:redirect:v2';
 
+    // Hardcoded wiki slugs opened by 2008-2015 osu!stable builds (Editor, BSS, chat bot profile, GL fallback).
+    private const LEGACY_CLIENT_REDIRECTS = [
+        'ranking_criteria' => 'Beatmap_ranking_procedure',
+        'bss' => 'Beatmap_ranking_procedure',
+        'banchobot' => 'Bot_account',
+        'gl_support_issues' => 'Help_centre/Common_problems',
+        'old_client' => 'Old_clients',
+    ];
+
     private $cache;
 
     public function __construct()
@@ -45,7 +54,16 @@ class WikiRedirect implements WikiObject
 
     public function resolve($path)
     {
-        return $this->cache['redirect'][$this->normalizePath($path)] ?? null;
+        $normalized = $this->normalizePath($path);
+        if (isset($this->cache['redirect'][$normalized])) {
+            return $this->cache['redirect'][$normalized];
+        }
+        $slash = strpos($normalized, '/');
+        $withoutLocale = $slash !== false && $slash <= 5 ? substr($normalized, $slash + 1) : $normalized;
+
+        return static::LEGACY_CLIENT_REDIRECTS[$normalized]
+            ?? static::LEGACY_CLIENT_REDIRECTS[$withoutLocale]
+            ?? null;
     }
 
     public function sync($force = false)

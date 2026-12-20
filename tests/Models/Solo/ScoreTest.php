@@ -247,4 +247,98 @@ class ScoreTest extends TestCase
             'user_id' => 1,
         ]);
     }
+
+    public function testTaikoStrongHitLargeBonusTotalScoreIsAccepted(): void
+    {
+        // TaikoScoreProcessor awards 50 * 7 = 350 points per strong hit (large_bonus).
+        $score = Score::createFromJsonOrExplode([
+            'accuracy' => 0.9894966309948474,
+            'beatmap_id' => 1,
+            'ended_at' => json_time(now()),
+            'max_combo' => 2272,
+            'maximum_statistics' => ['great' => 2524, 'large_bonus' => 179, 'ignore_hit' => 52],
+            'mods' => [['acronym' => 'DC']],
+            'passed' => false,
+            'rank' => 'F',
+            'ruleset_id' => 1,
+            'statistics' => ['miss' => 10, 'ok' => 33, 'great' => 2480, 'large_bonus' => 173, 'ignore_miss' => 5, 'ignore_hit' => 52],
+            'total_score' => 305723,
+            'total_score_without_mods' => 1019077,
+            'user_id' => 1,
+        ]);
+
+        $this->assertSame(305723, $score->total_score);
+        $this->assertSame(1019077, $score->data->totalScoreWithoutMods);
+    }
+
+    public function testCatchBananaLargeBonusTotalScoreIsAccepted(): void
+    {
+        // CatchScoreProcessor awards 200 points per banana (large_bonus).
+        $score = Score::createFromJsonOrExplode([
+            'accuracy' => 1.0,
+            'beatmap_id' => 1,
+            'ended_at' => json_time(now()),
+            'max_combo' => 500,
+            'maximum_statistics' => ['great' => 500, 'large_bonus' => 100],
+            'mods' => [['acronym' => 'HD']],
+            'passed' => true,
+            'rank' => 'XH',
+            'ruleset_id' => 2,
+            'statistics' => ['great' => 500, 'large_bonus' => 100],
+            'total_score' => 1081200,
+            'total_score_without_mods' => 1020000,
+            'user_id' => 1,
+        ]);
+
+        $this->assertSame(1020000, $score->data->totalScoreWithoutMods);
+    }
+
+    public function testOsuStandardTotalScoreExceedingSpinnerBonusCapIsRejected(): void
+    {
+        $this->expectException(InvariantException::class);
+        $this->expectExceptionMessage('Invalid total_score.');
+
+        Score::createFromJsonOrExplode([
+            'accuracy' => 1.0,
+            'beatmap_id' => 1,
+            'ended_at' => json_time(now()),
+            'max_combo' => 500,
+            'maximum_statistics' => ['great' => 500, 'large_bonus' => 173],
+            'mods' => [['acronym' => 'HD']],
+            'passed' => true,
+            'rank' => 'XH',
+            'ruleset_id' => 0,
+            'statistics' => ['great' => 500, 'large_bonus' => 173],
+            'total_score' => 1059840,
+            'total_score_without_mods' => 1019077,
+            'user_id' => 1,
+        ]);
+    }
+
+    public function testOsuStandardHighModMultiplierTotalScoreIsAccepted(): void
+    {
+        // OsuScoreMultiplierCalculatorV2 reaches ~1.97x on compatible mods (HR 1.09 * DT 2.0x 1.45 * HD 1.04 * FL 1.20).
+        $score = Score::createFromJsonOrExplode([
+            'accuracy' => 1.0,
+            'beatmap_id' => 1,
+            'ended_at' => json_time(now()),
+            'max_combo' => 500,
+            'maximum_statistics' => ['great' => 500],
+            'mods' => [
+                ['acronym' => 'HR'],
+                ['acronym' => 'DT', 'settings' => ['speed_change' => 2.0]],
+                ['acronym' => 'HD'],
+                ['acronym' => 'FL'],
+            ],
+            'passed' => true,
+            'rank' => 'XH',
+            'ruleset_id' => 0,
+            'statistics' => ['great' => 500],
+            'total_score' => 1972464,
+            'total_score_without_mods' => 1000000,
+            'user_id' => 1,
+        ]);
+
+        $this->assertSame(1972464, $score->total_score);
+    }
 }

@@ -23,6 +23,8 @@ use Request;
  */
 class TomYumCheckoutController extends Controller
 {
+    protected $layout = 'master';
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -77,6 +79,124 @@ class TomYumCheckoutController extends Controller
         $this->release($order, Order::PROVIDER_STRIPE);
 
         return ujs_redirect(route('store.checkout.show', ['checkout' => $order->getKey()]));
+    }
+
+    /** Direct on-chain USDT (TON) or native TON checkout: reserves the order and opens the QR/memo screen. */
+    public function tonStart($id)
+    {
+        $asset = strtoupper(trim((string) Request::input('asset', 'USDT')));
+        if (!in_array($asset, ['USDT', 'TON'], true)) {
+            $asset = 'USDT';
+        }
+        [$order, $error] = $this->beginCheckout($id, Order::PROVIDER_TON);
+        if ($error !== null) {
+            return $error;
+        }
+
+        return ujs_redirect(route('store.checkout.tomyum.ton-show', [
+            'checkout' => $order->getKey(),
+            'asset' => $asset,
+        ]));
+    }
+
+    /** Shows the locked TON / USDT (TON) quote, wallet QR/deep-link, and live verification poller. */
+    public function tonShow($id)
+    {
+        $order = Auth::user()->orders()->with('items.product')->findOrFail($id);
+        if ($order->isPaidOrDelivered()) {
+            return ujs_redirect(route('store.invoice.show', ['invoice' => $order->getKey(), 'thanks' => 1]));
+        }
+        if (!$order->canCheckout() || $order->isEmpty()) {
+            return ujs_redirect(route('store.cart.show'));
+        }
+        if ($order->isCart()) {
+            [$reserved, $error] = $this->beginCheckout($id, Order::PROVIDER_TON);
+            if ($error !== null) {
+                return $error;
+            }
+            $order = $reserved;
+        }
+
+        $asset = strtoupper(trim((string) Request::query('asset', 'USDT')));
+        if (!in_array($asset, ['USDT', 'TON'], true)) {
+            $asset = 'USDT';
+        }
+
+        $response = $this->payments('/store/ton/checkout', $order, [
+            'asset' => $asset,
+            'refresh' => Request::boolean('refresh'),
+        ]);
+        if ($response?->json('status') !== 'ok') {
+            $this->release($order, Order::PROVIDER_TON);
+
+            return $this->failed($id, $this->message($response, 'TON / USDT crypto payments aren\'t available right now.'));
+        }
+
+        $quote = $response->json();
+        $qrSvg = qr_svg((string) ($quote['ton_uri'] ?? ''));
+
+        return ext_view('store.checkout.ton', compact('order', 'quote', 'qrSvg'));
+    }
+
+    /** Checks Toncenter v3 (through payments-service) for the order's transfer; answers JSON for auto-polling. */
+    public function tonVerify($id)
+    {
+        $order = Auth::user()->orders()->with('items.product')->findOrFail($id);
+        $invoiceUrl = route('store.invoice.show', ['invoice' => $order->getKey(), 'thanks' => 1]);
+
+        if ($order->isPaidOrDelivered()) {
+            return Request::expectsJson()
+                ? response()->json(['status' => 'paid', 'redirect' => $invoiceUrl])
+                : ujs_redirect($invoiceUrl);
+        }
+
+        $response = $this->payments('/store/ton/verify', $order, []);
+        $status = (string) ($response?->json('status') ?? 'pending');
+        $message = $response?->json('message');
+        $order = $order->fresh();
+
+        if ($status === 'paid' || $order?->isPaidOrDelivered()) {
+            return Request::expectsJson()
+                ? response()->json(['status' => 'paid', 'redirect' => $invoiceUrl])
+                : ujs_redirect($invoiceUrl);
+        }
+
+        if (Request::expectsJson()) {
+            return response()->json([
+                'status' => $status,
+                'message' => is_string($message) ? $message : null,
+            ]);
+        }
+
+        return ujs_redirect(route('store.checkout.tomyum.ton-show', [
+            'checkout' => $id,
+            'asset' => Request::input('asset', 'USDT'),
+        ]))->with('ton.status.message', is_string($message) && $message !== ''
+            ? $message
+            : 'No confirmed transfer found yet — TON blocks finalize in ~5–15 seconds. Try again shortly.');
+    }
+
+    /** Cancels pending TON quotes and returns the order to the payment-method selector (unless already paid). */
+    public function tonCancel($id)
+    {
+        $order = Auth::user()->orders()->with('items.product')->findOrFail($id);
+        $invoiceUrl = route('store.invoice.show', ['invoice' => $order->getKey(), 'thanks' => 1]);
+
+        if ($order->isPaidOrDelivered()) {
+            return ujs_redirect($invoiceUrl);
+        }
+
+        $response = $this->payments('/store/ton/cancel', $order, []);
+        $order = $order->fresh();
+        if ($response?->json('status') === 'paid' || $order?->isPaidOrDelivered()) {
+            return ujs_redirect($invoiceUrl);
+        }
+
+        if ($order !== null) {
+            $this->release($order, Order::PROVIDER_TON);
+        }
+
+        return ujs_redirect(route('store.checkout.show', ['checkout' => $id]));
     }
 
     /** [the order, now awaiting payment by $provider; or null and where to send the player]. */

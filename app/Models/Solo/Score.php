@@ -552,15 +552,22 @@ class Score extends Model implements Traits\ReportableInterface
             }
         }
 
-        // Standardised score is at most 1,000,000 plus bonus (spinner spins, bananas, drum rolls); mods' multipliers stay
-        // well under 2x. Bonus comes at a handful per second of play at most.
+        // Standardised score is at most 1,000,000 plus bonus (spinner spins = 50, catch bananas = 200, taiko strong
+        // hits = 50 * 7 = 350); mods' multipliers can reach ~2.35x in osu! (HR + DT 2.0x + BL + FL). Bonus comes at a
+        // handful per second of play at most.
         $bonusCount = ($statistics['small_bonus'] ?? 0) + ($statistics['large_bonus'] ?? 0);
         $drain = $this->beatmap?->hit_length ?? 0;
         if ($drain > 0 && $bonusCount > 50 * ($drain + 10)) {
             throw new InvariantException('Invalid bonus statistics.');
         }
-        $most = 1_000_000 + 10 * ($statistics['small_bonus'] ?? 0) + 50 * ($statistics['large_bonus'] ?? 0);
-        if (($this->data->totalScoreWithoutMods ?? 0) > $most || $this->total_score > 2 * $most) {
+        $largeBonusValue = match ((int) $this->ruleset_id) {
+            Beatmap::MODES['taiko'] => 350,
+            Beatmap::MODES['fruits'] => 200,
+            default => 50,
+        };
+        $most = 1_000_000 + 10 * ($statistics['small_bonus'] ?? 0) + $largeBonusValue * ($statistics['large_bonus'] ?? 0);
+        $maxWithMods = (int) ceil(2.5 * $most);
+        if (($this->data->totalScoreWithoutMods ?? 0) > $most || $this->total_score > $maxWithMods) {
             throw new InvariantException('Invalid total_score.');
         }
 

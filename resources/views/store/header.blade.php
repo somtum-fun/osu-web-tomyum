@@ -14,6 +14,7 @@
             $currentNav = 'cart';
             break;
         case 'store.checkout.show':
+        case 'store.checkout.tomyum.ton-show':
             $currentNav = 'cart';
             break;
         case 'store.invoice.show':
@@ -21,6 +22,9 @@
             break;
         case 'store.orders.index':
             $currentNav = 'orders';
+            break;
+        default:
+            $currentNav = null;
             break;
     }
 
