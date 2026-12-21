@@ -811,6 +811,10 @@ function spinner(?array $modifiers = null)
 
 function strip_utf8_bom($input)
 {
+    if (!is_string($input) || $input === '') {
+        return $input;
+    }
+
     if (substr($input, 0, 3) === "\xEF\xBB\xBF") {
         return substr($input, 3);
     }

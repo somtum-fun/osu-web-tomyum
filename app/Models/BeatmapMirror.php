@@ -81,7 +81,7 @@ class BeatmapMirror extends Model
         }
 
         $noVideo = $skipVideo ? '1' : '0';
-        $diskFilename = $beatmapset->filename;
+        $diskFilename = (string) ($beatmapset->filename ?? '');
         $serveFilename = "{$beatmapset->beatmapset_id} {$beatmapset->artist} - {$beatmapset->title}";
         if ($skipVideo) {
             $serveFilename .= ' [no video]';

@@ -172,6 +172,7 @@ class OsuMarkdown
 
     public static function parseYamlHeader($input)
     {
+        $input = (string) ($input ?? '');
         $hasMatch = preg_match('#^(?:---\n(?<header>.+?)\n(?:---|\.\.\.)\n)(?<document>.+)$#s', $input, $matches);
 
         if ($hasMatch === 1) {
@@ -408,13 +409,14 @@ class OsuMarkdown
                 'class' => "{$blockClass}__table",
             ],
             TableCell::class => [
-                'class' => static fn (TableCell $node) => class_with_modifiers(
-                    "{$blockClass}__table-data",
-                    [
-                        $node->getAlign() => $node->getAlign() !== null,
-                        'header' => $node->getType() === TableCell::TYPE_HEADER,
-                    ]
-                ),
+                'class' => static function (TableCell $node) use ($blockClass) {
+                    $modifiers = ['header' => $node->getType() === TableCell::TYPE_HEADER];
+                    if (($align = $node->getAlign()) !== null) {
+                        $modifiers[$align] = true;
+                    }
+
+                    return class_with_modifiers("{$blockClass}__table-data", $modifiers);
+                },
             ],
         ];
     }

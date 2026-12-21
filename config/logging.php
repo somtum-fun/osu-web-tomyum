@@ -107,6 +107,16 @@ return [
             'driver' => 'monolog',
             'handler' => NullHandler::class,
         ],
+
+        'deprecations' => [
+            'driver' => 'stack',
+            'channels' => [
+                (presence(env('LOG_DEPRECATIONS_CHANNEL')) && env('LOG_DEPRECATIONS_CHANNEL') !== 'deprecations')
+                    ? env('LOG_DEPRECATIONS_CHANNEL')
+                    : env('LOG_CHANNEL', 'single'),
+            ],
+            'ignore_exceptions' => false,
+        ],
     ],
 
 ];
