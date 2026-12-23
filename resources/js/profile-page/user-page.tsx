@@ -70,12 +70,19 @@ export default class UserPage extends React.Component<ExtraPageProps> {
   };
 
   private renderPageNew() {
+    const { user } = this.props.controller.state;
+    const requirement = user.tomyum_userpage_requirement !== undefined
+      ? user.tomyum_userpage_requirement
+      : (user.has_supported ? null : 'require_supporter_tag');
+    const isMod = core.currentUser != null && (core.currentUser.is_moderator || core.currentUser.is_admin);
+    const canCreate = requirement == null || isMod;
+
     return (
       <div className='profile-extra-user-page profile-extra-user-page--new'>
         <p className='profile-extra-user-page__new-content'>
           <button
             className='btn-osu-big btn-osu-big--user-page-edit'
-            disabled={!this.props.controller.state.user.has_supported}
+            disabled={!canCreate}
             onClick={this.editStart}
             type='button'
           >
@@ -92,7 +99,7 @@ export default class UserPage extends React.Component<ExtraPageProps> {
           className='profile-extra-user-page__new-content'
         />
 
-        {!this.props.controller.state.user.has_supported && (
+        {requirement === 'require_supporter_tag' && (
           <p className='profile-extra-user-page__new-content'>
             <StringWithComponent
               mappings={{
@@ -108,6 +115,12 @@ export default class UserPage extends React.Component<ExtraPageProps> {
               }}
               pattern={trans('users.show.page.restriction_info._')}
             />
+          </p>
+        )}
+
+        {requirement === 'require_play' && (
+          <p className='profile-extra-user-page__new-content'>
+            {trans('users.show.page.require_play_info')}
           </p>
         )}
       </div>

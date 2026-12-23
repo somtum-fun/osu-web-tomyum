@@ -532,6 +532,7 @@ return [
             'description' => '<strong>me!</strong> is a personal customisable area in your profile page.',
             'edit_big' => 'Edit me!',
             'placeholder' => 'Type page content here',
+            'require_play_info' => 'Play and submit at least one score in-game to unlock editing your me! section.',
 
             'restriction_info' => [
                 '_' => 'You need to be an :link to unlock this feature.',

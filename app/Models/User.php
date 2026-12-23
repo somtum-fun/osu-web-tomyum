@@ -2263,6 +2263,44 @@ class User extends Model implements AfterCommit, AuthenticatableContract, HasLoc
         });
     }
 
+    public function submittedScoreCount(int $limit = 1): int
+    {
+        if ($limit <= 0) {
+            return 0;
+        }
+
+        $statsPlays = (int) $this->playCount();
+        if ($statsPlays >= $limit) {
+            return $statsPlays;
+        }
+
+        $tableCount = \DB::table('scores')->where('user_id', $this->getKey())->limit($limit)->count();
+
+        return max($statsPlays, $tableCount);
+    }
+
+    /**
+     * Returns the missing requirement key ('require_supporter_tag' or 'require_play') for creating a first me! userpage,
+     * or null when the user is allowed to create it.
+     */
+    public function userPageCreateRequirement(): ?string
+    {
+        if ($this->hasSupported() || $this->isModerator() || $this->isBot()) {
+            return null;
+        }
+
+        if ($GLOBALS['cfg']['osu']['user']['userpage_require_supporter'] ?? false) {
+            return 'require_supporter_tag';
+        }
+
+        $minPlays = (int) ($GLOBALS['cfg']['osu']['user']['userpage_min_plays'] ?? 1);
+        if ($minPlays > 0 && $this->submittedScoreCount($minPlays) < $minPlays) {
+            return 'require_play';
+        }
+
+        return null;
+    }
+
     /**
      * User's previous usernames
      *

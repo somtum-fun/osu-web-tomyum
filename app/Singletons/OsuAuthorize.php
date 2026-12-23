@@ -2170,8 +2170,13 @@ class OsuAuthorize
         $page = $pageOwner->userPage;
 
         if ($page === null) {
-            if (!$user->hasSupported()) {
-                return $prefix.'require_supporter_tag';
+            if ($user->getKey() !== $pageOwner->getKey() && !$user->isModerator()) {
+                return $prefix.'not_owner';
+            }
+
+            $requirement = $pageOwner->userPageCreateRequirement();
+            if ($requirement !== null && !$user->isModerator()) {
+                return $prefix.$requirement;
             }
         } else {
             if ($user->isModerator()) {

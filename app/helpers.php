@@ -1267,6 +1267,8 @@ function concat_path($paths)
 
 function proxy_media($url)
 {
+    $url = is_string($url) ? trim($url) : $url;
+
     if (!present($url)) {
         return '';
     }
@@ -1575,6 +1577,12 @@ function json_options(mixed $current, iterable $items, ?callable $transformer = 
 
 function fast_imagesize(string $url, ?string $logErrorId = null): ?array
 {
+    $url = trim($url);
+
+    if ($url === '') {
+        return null;
+    }
+
     $cached = fast_imagesize_cache_get($url);
 
     return $cached[0]
@@ -1614,6 +1622,12 @@ function imagesize(string $url, ?string $logErrorId = null): ?array
 
 function imagesize_exec(string $url, ?string $logErrorId = null): ?array
 {
+    $url = trim($url);
+
+    if (!is_http($url)) {
+        return null;
+    }
+
     try {
         $data = (new GuzzleHttp\Client())->request('GET', $url, [
             'headers' => ['range' => 'bytes=0-32768'],

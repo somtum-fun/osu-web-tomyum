@@ -34,6 +34,9 @@ class UserTransformer extends UserCompactTransformer
             'cover_url' => $user->cover()->url(), // TODO: deprecated.
             'discord' => $user->user_discord,
             'has_supported' => $user->hasSupported(),
+            'tomyum_userpage_requirement' => !is_api_request() && $user->userpage_post_id === null
+                ? $user->userPageCreateRequirement()
+                : null,
             'interests' => $user->user_interests,
             'join_date' => $user->getJsonTime('user_regdate'),
             'location' => $user->user_from,

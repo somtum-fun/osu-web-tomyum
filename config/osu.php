@@ -295,6 +295,9 @@ return [
         'min_plays_allow_verified_bypass' => get_bool(env('USER_MIN_PLAYS_ALLOW_VERIFIED_BYPASS')) ?? true,
         'post_action_verification' => get_bool(env('USER_POST_ACTION_VERIFICATION')) ?? true,
         'user_page_forum_id' => intval(env('USER_PAGE_FORUM_ID', 70)),
+        // TomYum: free me! userpage creation by default, requiring at least 1 submitted score against 0-play spam bots.
+        'userpage_require_supporter' => get_bool(env('OSU_USERPAGE_REQUIRE_SUPPORTER')) ?? false,
+        'userpage_min_plays' => max(0, get_int(env('OSU_USERPAGE_MIN_PLAYS')) ?? 1),
         'verification_key_length_hex' => 8,
         'verification_key_tries_limit' => 8,
         'wrapped_enabled' => get_bool(env('USER_WRAPPED_ENABLED')) ?? false,

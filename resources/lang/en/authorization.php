@@ -234,6 +234,7 @@ return [
             'edit' => [
                 'locked' => 'User page is locked.',
                 'not_owner' => 'Can only edit own user page.',
+                'require_play' => 'Play and submit at least one score in-game to unlock editing your userpage.',
                 'require_supporter_tag' => ':brand supporter tag is required.',
             ],
         ],

@@ -136,7 +136,7 @@ class OsuWiki
 
     public static function isImage($path)
     {
-        return preg_match('/\.(?:jpe?g|gif|png)$/i', $path) === 1;
+        return is_string($path) && preg_match('/\.(?:jpe?g|gif|png)$/i', $path) === 1;
     }
 
     public static function branch()

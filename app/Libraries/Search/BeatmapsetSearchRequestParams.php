@@ -92,8 +92,9 @@ class BeatmapsetSearchRequestParams extends BeatmapsetSearchParams
 
             $this->genre = $params['g'];
             $this->language = $params['l'];
+            $extrasRaw = explode('.', $params['e'] ?? '');
             $this->extra = array_intersect(
-                explode('.', $params['e'] ?? ''),
+                $extrasRaw,
                 $validExtras
             );
 
@@ -108,7 +109,8 @@ class BeatmapsetSearchRequestParams extends BeatmapsetSearchParams
             $this->showFollows = in_array('follows', $generals, true);
             $this->showRecommended = in_array('recommended', $generals, true);
             $this->showSpotlights = in_array('spotlights', $generals, true);
-            $this->showLocal = in_array('local', $generals, true);
+            $this->showLocal = in_array('local', $generals, true)
+                || in_array('serverexclusive', $extrasRaw, true);
 
             $this->includeNsfw = $params['nsfw']
                 ?? UserProfileCustomization::forUser($user)['beatmapset_show_nsfw'];

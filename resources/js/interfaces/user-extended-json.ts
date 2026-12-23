@@ -34,6 +34,7 @@ type UserExtendedDefaultIncludes =
 interface UserExtendedAdditionalAttributes {
   discord: string | null;
   has_supported: boolean;
+  tomyum_userpage_requirement?: 'require_supporter_tag' | 'require_play' | null;
   interests: string | null;
   join_date: string;
   kudosu: UserKudosuJson;
