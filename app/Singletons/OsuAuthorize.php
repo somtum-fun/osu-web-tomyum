@@ -822,7 +822,7 @@ class OsuAuthorize
         $this->ensureLoggedIn($user);
         $this->ensureCleanRecord($user);
 
-        if ($user->isModerator() || $user->isDev()) {
+        if ($user->isAdmin() || $user->isModerator() || $user->isDev()) {
             return 'ok';
         }
 
@@ -873,8 +873,14 @@ class OsuAuthorize
         return 'ok';
     }
 
-    public function checkBeatmapsetOffsetEdit(): string
+    public function checkBeatmapsetOffsetEdit(?User $user): string
     {
+        $this->ensureLoggedIn($user);
+
+        if ($user->isAdmin() || $user->isModerator() || $user->isDev() || $user->isBNG()) {
+            return 'ok';
+        }
+
         return 'unauthorized';
     }
 
@@ -882,7 +888,7 @@ class OsuAuthorize
     {
         $this->ensureLoggedIn($user);
 
-        if ($user->isModerator() || $user->isDev()) {
+        if ($user->isAdmin() || $user->isModerator() || $user->isDev()) {
             return 'ok';
         }
 

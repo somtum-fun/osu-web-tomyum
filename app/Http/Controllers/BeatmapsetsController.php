@@ -354,6 +354,11 @@ class BeatmapsetsController extends Controller
 
         if (array_key_exists('offset', $updateParams)) {
             priv_check('BeatmapsetOffsetEdit')->ensureCan();
+            if ($updateParams['offset'] !== null) {
+                $updateParams['offset'] = max(-10000, min(10000, (int) $updateParams['offset']));
+            } else {
+                unset($updateParams['offset']);
+            }
         }
 
         if (array_key_exists('tags', $updateParams)) {
@@ -407,6 +412,8 @@ class BeatmapsetsController extends Controller
                         'old' => $oldOffset,
                         'new' => $beatmapset->offset,
                     ])->saveOrExplode();
+
+                    DB::table('bss_process_queue')->insert(['beatmapset_id' => $beatmapset->getKey()]);
                 }
 
                 if ($oldTags !== $beatmapset->tags) {
