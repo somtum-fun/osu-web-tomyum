@@ -294,6 +294,7 @@ Route::group(['middleware' => ['web']], function () {
             Route::get('rulesets', 'RulesetsController@index')->name('rulesets.index');
             Route::post('rulesets/{slug}/pin', 'RulesetsController@pin')->name('rulesets.pin');
             Route::post('rulesets/{slug}/disable', 'RulesetsController@disable')->name('rulesets.disable');
+            Route::post('rulesets/{slug}/difficulty-adjust', 'RulesetsController@difficultyAdjust')->name('rulesets.da');
             Route::post('rulesets/{slug}/ranking', 'RulesetsController@ranking')->name('rulesets.ranking');
             Route::get('matchmaking', 'MatchmakingController@index')->name('matchmaking.index');
             Route::post('matchmaking', 'MatchmakingController@store')->name('matchmaking.store');

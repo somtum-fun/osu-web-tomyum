@@ -25,6 +25,16 @@ class WikiSitemap
 
     public static function get()
     {
+        $preview = LocalPreview::index();
+        if ($preview !== null) {
+            $map = new static();
+            foreach ($preview['pages'] as $id => $source) {
+                $map->parse(new Hit(['_id' => $id, '_source' => $source]));
+            }
+
+            return $map->toArray();
+        }
+
         static $default = [
             'titles' => [],
             'sitemap' => [],

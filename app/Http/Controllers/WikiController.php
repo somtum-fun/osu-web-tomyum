@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 
 use App\Libraries\LocaleMeta;
 use App\Libraries\OsuWiki;
+use App\Libraries\Wiki\LocalPreview;
 use App\Libraries\Wiki\WikiSitemap;
 use App\Libraries\WikiRedirect;
 use App\Models\Wiki;
@@ -67,8 +68,9 @@ class WikiController extends Controller
             return ujs_redirect(wiki_url(rtrim($path, '/'), $locale));
         }
 
-        // legal pages should be displayed with their own style etc
-        if (starts_with("{$path}/", 'Legal/') && !is_api_request()) {
+        // Individual policies keep the legal layout. The draft index is a wiki article.
+        $previewIndex = $path === 'Legal' && LocalPreview::index() !== null;
+        if (!$previewIndex && starts_with("{$path}/", 'Legal/') && !is_api_request()) {
             return ujs_redirect(wiki_url($path, $locale));
         }
 
@@ -120,6 +122,16 @@ class WikiController extends Controller
     {
         if (!OsuWiki::isImage($path)) {
             return response('Invalid file format', 422);
+        }
+
+        $preview = LocalPreview::index();
+        if ($preview !== null) {
+            // Only serve paths listed by the snapshot builder.
+            abort_unless(isset($preview['images'][$path]), 404);
+
+            return response(file_get_contents(LocalPreview::directory().'/wiki/'.$path))
+                ->header('Content-Type', $preview['images'][$path])
+                ->header('Cache-Control', 'no-cache');
         }
 
         $image = (new Wiki\Image($path))->sync();

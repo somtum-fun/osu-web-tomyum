@@ -6,6 +6,7 @@
 namespace App\Libraries;
 
 use App\Exceptions\GitHubNotFoundException;
+use App\Libraries\Wiki\LocalPreview;
 use App\Models\Wiki\WikiObject;
 use Exception;
 use Symfony\Component\Yaml\Yaml;
@@ -68,6 +69,13 @@ class WikiRedirect implements WikiObject
 
     public function sync($force = false)
     {
+        $preview = LocalPreview::index();
+        if ($preview !== null) {
+            $this->cache = ['redirect' => $preview['redirects'], 'cached_at' => time()];
+
+            return $this;
+        }
+
         if (!$force && !$this->needsSync()) {
             return $this;
         }

@@ -186,7 +186,7 @@ class Score extends Model implements Traits\ReportableInterface
 
         // TomYum: a custom ruleset's mods are its own (osu-web's mod list doesn't know them): kept as sent, cleaned.
         $params['mods'] = \App\Libraries\TomYumCustomRulesets::isCustomId($scoreToken->ruleset_id)
-            ? \App\Libraries\TomYumCustomRulesets::cleanMods($params['mods'] ?? [])
+            ? \App\Libraries\TomYumCustomRulesets::cleanMods($params['mods'] ?? [], $scoreToken->ruleset_id)
             : app('mods')->parseInputArray($scoreToken->ruleset_id, $params['mods'] ?? []);
 
         $params['beatmap_id'] = $scoreToken->beatmap_id;

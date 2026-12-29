@@ -86,6 +86,17 @@
                                                 @endif
                                             @endforeach
                                         </div>
+                                        @if (\App\Libraries\TomYumCustomRulesets::daEligible($mine))
+                                            @php($daRanked = \App\Libraries\TomYumCustomRulesets::daRanked($mine->id))
+                                            <form method="POST" action="{{ route('panel.admin.rulesets.da', ['slug' => $slug]) }}">
+                                                @csrf
+                                                <input type="hidden" name="pin" value="{{ $mine->sha256 }}">
+                                                <input type="hidden" name="enabled" value="{{ $daRanked ? 0 : 1 }}">
+                                                <button type="submit" class="btn-osu-big btn-osu-big--rounded-thin">{{ $daRanked ? 'Disable ranked DA' : 'Enable ranked DA' }}</button>
+                                            </form>
+                                        @else
+                                            <span class="tomyum-panel__hint">DA unranked · pending replay and balance checks</span>
+                                        @endif
                                     @else
                                         <span class="tomyum-panel__hint" style="margin: 0">-</span>
                                     @endif

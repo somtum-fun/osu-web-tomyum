@@ -26,6 +26,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
+        $schedule->command('tomyum:converted-stars --limit=24')->everyFiveMinutes()->withoutOverlapping(15);
+
         $schedule->command('archive-forum-topics')
             ->cron('*/30 * * * *')
             ->withoutOverlapping(120)

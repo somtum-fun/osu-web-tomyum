@@ -7,6 +7,11 @@
 ])
 
 @section('content')
+  @if ($convertedModes = \App\Libraries\TomYumCustomRulesets::enabled())
+      <div class="osu-page" style="padding:12px 20px">
+          <a href="{{ route('beatmapsets.index', ['converted' => reset($convertedModes)->slug]) }}">Search converted difficulty in custom rulesets →</a>
+      </div>
+  @endif
   <div class="js-react" data-react="beatmaps" data-advanced-search="{{ (int) $canAdvancedSearch }}"></div>
   {{--
     this should content a server side react.js render which doesn't exist in hhvm

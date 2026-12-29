@@ -9,6 +9,8 @@ use App;
 use App\Libraries\Elasticsearch\BoolQuery;
 use App\Libraries\Elasticsearch\Highlight;
 use App\Libraries\Elasticsearch\RecordSearch;
+use App\Libraries\Elasticsearch\SearchResponse;
+use App\Libraries\Wiki\LocalPreview;
 use App\Models\Wiki\Page;
 use App\Models\Wiki\PageSearchResult;
 
@@ -45,6 +47,11 @@ class WikiSearch extends RecordSearch
         }
 
         return $pages;
+    }
+
+    public function response(): SearchResponse
+    {
+        return LocalPreview::search($this->params, false) ?? parent::response();
     }
 
     public function getQuery(): BoolQuery

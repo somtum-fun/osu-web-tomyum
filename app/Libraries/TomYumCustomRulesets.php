@@ -232,9 +232,41 @@ class TomYumCustomRulesets
      * A custom ruleset's mods as sent by the client, cleaned: [{acronym, settings?}], acronyms of 1-8 letters or digits,
      * settings only scalar values, at most 20 mods.
      */
-    public static function cleanMods(mixed $mods): array
+    public static function cleanMods(mixed $mods, mixed $rulesetId = null): array
     {
         $out = [];
+        if (static::hasDifficultyAdjust(is_array($mods) ? $mods : [])) {
+            $names = [];
+            foreach ($mods as $mod) {
+                $name = ((array) $mod)['acronym'] ?? null;
+                abort_unless(is_string($name), 422, 'Invalid mod.');
+                $names[] = strtoupper($name);
+            }
+            $mods = array_values($mods);
+            abort_if(count($mods) > 20 || count(array_keys($names, 'DA')) !== 1 || array_intersect(['EZ', 'HR'], $names), 422, 'Invalid Difficulty Adjust combination.');
+            $da = (array) $mods[array_search('DA', $names, true)];
+            $values = (array) ($da['settings'] ?? []);
+            $slug = self::find($rulesetId)?->slug;
+            $allowed = match ($slug) {
+                'sentakki' => ['break_removal', 'ex_removal', 'all_ex'],
+                'tau' => ['paddle_size', 'drain_rate', 'overall_difficulty', 'approach_rate'],
+                'swing', 'keybosu' => ['drain_rate', 'overall_difficulty', 'approach_rate'],
+                default => ['drain_rate', 'overall_difficulty', 'circle_size', 'approach_rate'],
+            };
+            $extended = array_key_exists('extended_limits', $values) ? $values['extended_limits'] : false;
+            abort_unless(is_bool($extended), 422, 'Invalid DA limits.');
+            unset($values['extended_limits']);
+            foreach ($values as $key => $value) {
+                abort_unless(in_array($key, $allowed, true), 422, 'Unknown DA setting.');
+                if ($slug === 'sentakki') {
+                    abort_unless(is_bool($value), 422, 'Invalid DA switch.');
+                    continue;
+                }
+                $min = $extended && $key === 'approach_rate' ? -10 : 0;
+                abort_unless((is_float($value) || is_int($value)) && is_finite($value)
+                    && $value >= $min && $value <= ($extended ? 11 : 10), 422, 'Invalid DA setting.');
+            }
+        }
         foreach (is_array($mods) ? array_slice($mods, 0, 20) : [] as $mod) {
             $mod = is_object($mod) ? (array) $mod : $mod;
             $acronym = is_array($mod) ? ($mod['acronym'] ?? null) : null;
@@ -257,10 +289,44 @@ class TomYumCustomRulesets
         return $out;
     }
 
+    // A release is eligible only after conversion, replay and Pla-ra balance review.
+    // Keep empty during the trial. A DLL update always requires a fresh review.
+    private const DA_REVIEWED_PINS = [];
+
+    public static function daEligible(TomYumCustomRuleset $mode): bool
+    {
+        return $mode->enabled && !empty($mode->sha256) && (self::DA_REVIEWED_PINS[$mode->slug] ?? null) === $mode->sha256;
+    }
+
+    public static function daRanked(mixed $rulesetId): bool
+    {
+        $mode = self::find($rulesetId);
+
+        return $mode !== null && self::daEligible($mode)
+            && TomYumSiteSettings::get("custom_da_{$mode->id}") === $mode->sha256;
+    }
+
+    public static function trialDA(array $mods, mixed $rulesetId): bool
+    {
+        return self::hasDifficultyAdjust($mods) && !self::daRanked($rulesetId);
+    }
+
+    public static function hasDifficultyAdjust(array $mods): bool
+    {
+        foreach ($mods as $mod) {
+            $name = is_string($mod) ? $mod : (((array) $mod)['acronym'] ?? null);
+            if (is_string($name) && strcasecmp($name, 'DA') === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Whether a custom ruleset's play with these mods counts on the leaderboards (no automation mods or unranked RX settings). */
     public static function modsRanked(array $mods, mixed $rulesetId = null): bool
     {
-        if (TomYumRankedModSettings::hasUnrankedRelaxSettings($mods)) {
+        if (static::trialDA($mods, $rulesetId) || TomYumRankedModSettings::hasUnrankedRelaxSettings($mods)) {
             return false;
         }
         $slug = static::find($rulesetId)?->slug;
@@ -292,6 +358,7 @@ class TomYumCustomRulesets
             'sha256' => $ruleset->sha256,
             'size' => $ruleset->size,
             'mods' => static::mods($ruleset),
+            'da_ranked' => static::daRanked($ruleset->id),
             'variants' => static::variants($ruleset),
             'ranking' => $ruleset->ranksByPp() ? 'pp' : 'score',
         ];

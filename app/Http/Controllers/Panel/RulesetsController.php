@@ -84,6 +84,22 @@ class RulesetsController extends Controller
             : "{$ruleset->name} is ranked by ranked score now. Pla-ra keeps working out pp, so switching back is instant.");
     }
 
+    public function difficultyAdjust(string $slug)
+    {
+        $mode = TomYumCustomRulesets::findBySlug($slug);
+        abort_if($mode === null, 404);
+        $enable = Request::input('enabled') === '1';
+        if ($enable && (!TomYumCustomRulesets::daEligible($mode) || Request::input('pin') !== $mode->sha256)) {
+            return $this->back('error', 'This version still needs replay and balance checks.');
+        }
+
+        \App\Libraries\TomYumSiteSettings::set("custom_da_{$mode->id}", $enable ? $mode->sha256 : null);
+        $status = $enable ? 'ranked' : 'unranked';
+        $this->staffLog('ruleset.da', $mode->id, "Difficulty Adjust for {$slug} is {$status}.");
+
+        return $this->back('success', "New Difficulty Adjust plays for {$mode->name} are {$status}.");
+    }
+
     private function back(string $type, string $message)
     {
         return redirect(route('panel.admin.rulesets.index'))

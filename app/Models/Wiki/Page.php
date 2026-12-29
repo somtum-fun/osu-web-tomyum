@@ -14,6 +14,7 @@ use App\Libraries\LocaleMeta;
 use App\Libraries\Markdown\OsuMarkdown;
 use App\Libraries\OsuWiki;
 use App\Libraries\Search\BasicSearch;
+use App\Libraries\Wiki\LocalPreview;
 use App\Libraries\Wiki\MainPageRenderer;
 use App\Libraries\Wiki\MarkdownRenderer;
 use App\Models\Traits;
@@ -78,6 +79,12 @@ class Page implements WikiObject
     public static function lookup($path, $locale, $requestedLocale = null)
     {
         $page = new static($path, $locale, $requestedLocale);
+        $preview = LocalPreview::index();
+        if ($preview !== null) {
+            $page->setSource($preview['pages'][$page->pagePath()] ?? []);
+
+            return $page;
+        }
         $page->esFetch();
 
         return $page;
@@ -108,6 +115,11 @@ class Page implements WikiObject
     public static function searchPath($path, $locale)
     {
         $searchPath = static::cleanupPath($path);
+
+        $preview = LocalPreview::index();
+        if ($preview !== null) {
+            return $preview['paths'][$searchPath] ?? null;
+        }
 
         $currentLocaleQuery =
             ['constant_score' => [
@@ -172,6 +184,11 @@ class Page implements WikiObject
 
             if (!$this->isVisible()) {
                 return $locales;
+            }
+
+            $preview = LocalPreview::index();
+            if ($preview !== null) {
+                return new Set($preview['locales'][$this->path] ?? []);
             }
 
             $query = (new BoolQuery())
@@ -379,6 +396,11 @@ class Page implements WikiObject
 
     public function sync($force = false, $indexName = null)
     {
+        // Preview pages were populated by lookup(). Never refresh the shared index from a draft.
+        if (LocalPreview::index() !== null) {
+            return $this;
+        }
+
         if (!$force && !$this->needsSync()) {
             return $this;
         }

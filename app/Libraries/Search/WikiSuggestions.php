@@ -8,6 +8,8 @@ namespace App\Libraries\Search;
 use App\Libraries\Elasticsearch\BoolQuery;
 use App\Libraries\Elasticsearch\Highlight;
 use App\Libraries\Elasticsearch\Search;
+use App\Libraries\Elasticsearch\SearchResponse;
+use App\Libraries\Wiki\LocalPreview;
 use App\Models\Wiki\Page;
 
 class WikiSuggestions extends Search
@@ -35,6 +37,11 @@ class WikiSuggestions extends Search
     public function useMarkdownHighlightTags()
     {
         $this->highlight->markdownTags();
+    }
+
+    public function response(): SearchResponse
+    {
+        return LocalPreview::search($this->params, true) ?? parent::response();
     }
 
     public function getQuery(): BoolQuery

@@ -22,18 +22,20 @@ use Illuminate\Support\Facades\Http;
  */
 class TomYumPlara
 {
+    public const STARS_VERSION = 2;
+
     /**
      * Asks Pla-ra for the score's pp and stores it (null: none). Returns the answer ({pp, stars, version, reason,
      * retry}), or null when the score isn't a custom ruleset's or Pla-ra can't be reached (try again later).
      */
     public static function apply(Score $score): ?array
     {
-        if (TomYumRankedModSettings::hasUnrankedRelaxSettings($score->data->mods)) {
+        if (TomYumCustomRulesets::trialDA($score->data->mods, $score->ruleset_id) || TomYumRankedModSettings::hasUnrankedRelaxSettings($score->data->mods)) {
             DB::table('scores')->where('id', $score->getKey())->update(['pp' => null, 'ranked' => false]);
             $score->pp = null;
             $score->ranked = false;
 
-            return ['pp' => null, 'stars' => null, 'version' => null, 'reason' => 'Relax with Perfect timing is unranked.', 'retry' => false];
+            return ['pp' => null, 'stars' => null, 'version' => null, 'reason' => 'These mod settings are unranked.', 'retry' => false];
         }
 
         $answer = static::calculate($score);
@@ -93,6 +95,10 @@ class TomYumPlara
      */
     public static function ppCalc(TomYumCustomRuleset $ruleset, int $beatmapId, array $mods, array $accuracies, int $misses, ?string $checksum = null): ?array
     {
+        if (TomYumCustomRulesets::trialDA($mods, $ruleset->id)) {
+            return null;
+        }
+
         try {
             $response = static::request(60)->post(rtrim($GLOBALS['cfg']['tomyum']['plara_url'], '/').'/pp-calc', [
                 'assembly' => $ruleset->assembly,
@@ -122,8 +128,8 @@ class TomYumPlara
         }
 
         $data = $score->data;
-        if (TomYumRankedModSettings::hasUnrankedRelaxSettings($data->mods)) {
-            return ['pp' => null, 'stars' => null, 'version' => null, 'reason' => 'Relax with Perfect timing is unranked.', 'retry' => false];
+        if (TomYumCustomRulesets::trialDA($data->mods, $score->ruleset_id) || TomYumRankedModSettings::hasUnrankedRelaxSettings($data->mods)) {
+            return ['pp' => null, 'stars' => null, 'version' => null, 'reason' => 'These mod settings are unranked.', 'retry' => false];
         }
         try {
             $response = static::request(120)->post(rtrim($GLOBALS['cfg']['tomyum']['plara_url'], '/').'/pp', [
@@ -146,6 +152,24 @@ class TomYumPlara
         }
 
         return $response->successful() ? $response->json() : null;
+    }
+
+    public static function convertedStars(TomYumCustomRuleset $ruleset, int $id, string $checksum): ?array
+    {
+        try {
+            $response = static::request(15)->post(rtrim($GLOBALS['cfg']['tomyum']['plara_url'], '/').'/stars', [
+                'assembly' => $ruleset->assembly,
+                'download_url' => $ruleset->download_url,
+                'sha256' => $ruleset->sha256,
+                'beatmap_id' => $id,
+                'checksum' => $checksum,
+                'mods' => [],
+            ]);
+
+            return $response->successful() ? $response->json() : null;
+        } catch (ConnectionException $e) {
+            return null;
+        }
     }
 
     private static function request(int $timeout): PendingRequest

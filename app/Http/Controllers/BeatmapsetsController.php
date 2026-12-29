@@ -50,6 +50,14 @@ class BeatmapsetsController extends Controller
 
     public function index()
     {
+        if (request()->has('converted')) {
+            request()->validate(['converted' => 'required|string|max:64', 'q' => 'nullable|string|max:160', 'order' => 'nullable|in:asc,desc']);
+
+            return ext_view('beatmapsets.converted', \App\Libraries\TomYumConvertedSearch::results(
+                request('converted'), request('q') ?? '', request('order') ?? 'desc'
+            ));
+        }
+
         $canAdvancedSearch = priv_check('BeatmapsetAdvancedSearch')->can();
         // only cache if guest user and guest advanced search is disabled
         $beatmapsetsJsonString = !Auth::check() && !$canAdvancedSearch
